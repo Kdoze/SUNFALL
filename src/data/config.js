@@ -49,6 +49,9 @@ export const STRUCTS = {
   core: { name: 'Coração Solar', hp: 13500, range: 26, dmg: 80, rate: .9, radius: 3.0, height: 6, muzzle: 5.5, splash: 3.5, ramp: .1 },
 };
 export const BACKDOOR = .22; // fração do dano recebido por estruturas sem tropas inimigas por perto
+// Desgaste: a partir do minuto 35 as estruturas das duas equipes recebem dano crescente, para a partida não passar de ~45 min
+export const WEAR = { from: 2100, perMin: .09, max: 1.2 };
+export const wearOf = t => t > WEAR.from ? 1 + Math.min(WEAR.max, (t - WEAR.from) / 60 * WEAR.perMin) : 1;
 export const CAMPS = {
   small: { mobs: [['coiote', -1.6, 0], ['coiote', 1.6, .6], ['coiote', 0, 2]], respawn: 85, first: 75 },
   medium: { mobs: [['javali', 0, 0], ['coiote', -2.4, 1], ['coiote', 2.4, 1]], respawn: 110, first: 90 },

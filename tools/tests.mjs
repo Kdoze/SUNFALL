@@ -3,7 +3,7 @@ import { buildMap } from '../src/world/map.js';
 import { NavMesh } from '../src/world/nav.js';
 import { Sim } from '../src/sim/match.js';
 import { damage, addStatus } from '../src/sim/combat.js';
-import { mitigation, RESPAWN } from '../src/data/config.js';
+import { mitigation, RESPAWN, WEAR, wearOf } from '../src/data/config.js';
 import { AGENTS, AGENT } from '../src/data/agents.js';
 import { ITEMS } from '../src/data/items.js';
 import { draft, groupOf, NEED, createBrain, createMind, buildRoster } from '../src/ai/index.js';
@@ -20,6 +20,7 @@ export function arena(list, o = {}) {
 const face = (a, u, dy = 1.1) => { for (let i = 0; i < 3; i++) { const ox = a.x + Math.cos(a.yaw) * .22, oz = a.z - Math.sin(a.yaw) * .22, dx = u.x - ox, dz = u.z - oz; a.yaw = Math.atan2(-dx, -dz); a.pitch = Math.atan2(u.y + dy - a.y - 1.5, Math.hypot(dx, dz)); } }; const ev = (s, t) => s.events.filter(e => e.t === t);
 
 test('Mitigação com retornos decrescentes 100/(100+R)', () => { near(mitigation(0), 1, 1e-6, 'sem defesa'); near(mitigation(100), .5, 1e-6, '100 de defesa'); near(mitigation(50), 2 / 3, 1e-6, '50'); ok(mitigation(400) >= .2 - 1e-9, 'nunca zera'); });
+test('Fortificações só cedem no fim da partida, com teto', () => { ok(wearOf(0) === 1 && wearOf(WEAR.from) === 1, 'antes do desgaste'); ok(wearOf(WEAR.from + 600) > 1.5, 'dez minutos depois'); ok(wearOf(1e5) === 1 + WEAR.max, 'teto'); });
 test('Renascimento cresce de ~10 s até 60–70 s', () => { ok(RESPAWN(1, 0) >= 9 && RESPAWN(1, 0) <= 11, 'início'); ok(RESPAWN(25, 2100) >= 60 && RESPAWN(30, 3000) <= 70, 'final'); let p = 0; for (let t = 0; t < 2400; t += 60) { const v = RESPAWN(10, t); ok(v >= p, 'monotônica'); p = v; } });
 test('17 agentes completos e distintos', () => { ok(AGENTS.length === 17, `são ${AGENTS.length}`); ok(new Set(AGENTS.map(a => a.id)).size === 17, 'ids únicos'); for (const a of AGENTS) { ok(a.abilities.length === 4 && a.passive && a.bio && a.pers && a.rate.length === 5, a.id); for (const c of [...a.syn, ...a.counter]) ok(AGENT[c], `${a.id} cita ${c}`); } });
 test('Loja com 45+ itens válidos', () => { ok(ITEMS.length >= 45, ITEMS.length); for (const i of ITEMS) ok(i.cost > 0 && i.name && i.stats, i.id); });

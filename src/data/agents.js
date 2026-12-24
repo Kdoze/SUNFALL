@@ -19,14 +19,14 @@ export const AGENTS = [
   },
   {
     id: 'vera', rate: [2, 3, 2, 3, 4], name: 'Vera', title: 'A Engenheira', role: 'especialista', cls: 'Especialista', diff: 3, hp: 610, armor: 10, spirit: 10, speed: 6.2, regen: 2, stamina: 3,
-    weapon: W({ name: 'Rifle Pneumático', kind: 'rifle', type: 'projectile', speed: 95, dmg: 24, rate: 5, mag: 24, reload: 1.9, spread: .6, recoil: [.35, .15], fall: [28, 60], pr: .09 }),
+    weapon: W({ name: 'Rifle Pneumático', kind: 'rifle', type: 'projectile', speed: 95, dmg: 23, rate: 5, mag: 24, reload: 1.9, spread: .6, recoil: [.35, .15], fall: [28, 60], pr: .09 }),
     range: 24, bio: 'Construiu a primeira bomba de Aetherium de Solária aos dezesseis anos. Desmontou-a aos dezessete, quando viu para que servia.',
     pers: 'Acelerada, sarcástica, fala com as próprias máquinas.', strong: 'Controle de território e defesa de estruturas.', weak: 'Lenta para reposicionar suas construções.', syn: ['atlas', 'magnus'], counter: ['brutus', 'kai'], look: { cloth: 0x2f6266, cloth2: 0xc98a3a, metal: 0xb0753a, skin: 0xe0ab82, hair: 0xa1431f },
     passive: { name: 'Sucata Viva', desc: 'Eliminações próximas geram sucata: cada uma reduz a recarga das construções em 1 s.', per: 1 },
     abilities: [
       { id: 'turret', name: 'Torreta Vaporosa', desc: 'Monta uma torreta automática que atira em inimigos visíveis.', cd: [24, 22, 20, 18], hp: [260, 360, 480, 640], dmg: [8, 12, 15.5, 20], ap: .06, dur: 32, range: 9, ground: true, max: 2, ai: { use: 'zone', range: 24, self: true } },
       { id: 'magmine', name: 'Mina Magnética', desc: 'Mina invisível que puxa os inimigos e explode.', cd: [16, 15, 14, 12], dmg: [80, 120, 165, 215], ap: .8, r: 5, dur: 60, range: 14, ground: true, max: 3, ai: { use: 'trap', range: 14, chase: true } },
-      { id: 'drone', name: 'Drone de Reparo', desc: 'Drone que orbita e cura aliados e construções próximos.', cd: [22, 21, 20, 18], hps: [16, 23, 31, 40], ap: .14, dur: 8, r: 11, ai: { use: 'heal', self: true } },
+      { id: 'drone', name: 'Drone de Reparo', desc: 'Drone que orbita e cura aliados e construções próximos.', cd: [22, 21, 20, 18], hps: [15, 21, 28, 36], ap: .14, dur: 8, r: 11, ai: { use: 'heal', self: true } },
       { id: 'mecha', name: 'Colosso Portátil', desc: 'Entra em um mecha: casco blindado, metralhadora giratória e pisão.', cd: [140, 125, 110], hull: [900, 1350, 1900], dmg: [15, 20, 26], ap: .08, dur: 15, ai: { use: 'burst', range: 26, self: true } },
     ],
   },
@@ -45,9 +45,9 @@ export const AGENTS = [
   },
   {
     id: 'luna', rate: [5, 4, 1, 1, 2], name: 'Luna', title: 'A Fantasma', role: 'assassino', cls: 'Assassina', diff: 4, hp: 630, armor: 6, spirit: 10, speed: 6.9, regen: 2, stamina: 4,
-    weapon: W({ name: 'Sussurro & Adagas', kind: 'pistol', dmg: 24, rate: 4.8, mag: 14, reload: 1.35, spread: .7, recoil: [.55, .2], fall: [16, 36], silent: true }),
+    weapon: W({ name: 'Sussurro & Adagas', kind: 'pistol', dmg: 25.5, rate: 4.8, mag: 14, reload: 1.35, spread: .7, recoil: [.55, .2], fall: [16, 36], silent: true }),
     range: 9, meleeMult: 1.5, bio: 'Morreu no incêndio de Véu Alto. O Aetherium discordou.', pers: 'Fala pouco e baixo; acha graça de coisas erradas.', strong: 'Elimina alvos isolados e some.', weak: 'Frágil; revelação e controle a anulam.', syn: ['iris', 'crow'], counter: ['crow', 'rose'], look: { cloth: 0x2a2140, cloth2: 0x6a4a8e, metal: 0x9fa8c0, skin: 0xd9c0b8, hair: 0xe6e2f0 },
-    passive: { name: 'Passo Oculto', desc: 'Ataques pelas costas causam 22% mais dano.', per: .22 },
+    passive: { name: 'Passo Oculto', desc: 'Ataques pelas costas causam 26% mais dano.', per: .26 },
     abilities: [
       { id: 'cloak', name: 'Manto de Penumbra', desc: 'Fica invisível e veloz. Atacar encerra o efeito e fortalece o primeiro golpe.', cd: [20, 18, 16, 14], dur: [4.5, 5, 5.5, 6], haste: .18, bonus: [40, 60, 80, 105], ap: .6, ai: { use: 'stealth', range: 40, self: true } },
       { id: 'blink', name: 'Passo Fantasma', desc: 'Teleporta-se a curta distância na direção da mira.', cd: [13, 12, 11, 9], range: [11, 12, 13, 15], ai: { use: 'gapclose', range: 16 } },
@@ -129,13 +129,13 @@ export const AGENTS = [
   },
   {
     id: 'crow', rate: [3, 3, 2, 2, 5], name: 'Crow', title: 'O Corvo', role: 'recon', cls: 'Reconhecimento', diff: 3, hp: 620, armor: 8, spirit: 10, speed: 6.5, regen: 2.2, stamina: 3,
-    weapon: W({ name: 'Bico Silencioso', kind: 'carbine', dmg: 17, rate: 6.6, mag: 27, reload: 1.8, burst: 3, spread: .55, recoil: [.4, .2], fall: [28, 58], silent: true }),
+    weapon: W({ name: 'Bico Silencioso', kind: 'carbine', dmg: 18, rate: 6.6, mag: 27, reload: 1.8, burst: 3, spread: .55, recoil: [.4, .2], fall: [28, 58], silent: true }),
     range: 24, bio: 'Vende segredos a quem pagar. O mais caro é o próprio nome.', pers: 'Observador, seco, sempre um passo à frente.', strong: 'Informação e controle de emboscadas.', weak: 'Pouco impacto direto em lutas.', syn: ['rose', 'silas'], counter: ['atlas', 'dante'], look: { cloth: 0x1f242b, cloth2: 0x36505a, metal: 0x8a7a4a, skin: 0xcaa07f, hair: 0x0f0f12 },
     passive: { name: 'Olhar Marcado', desc: 'Inimigos feridos por Crow ficam revelados por 2,5 s.', dur: 2.5 },
     abilities: [
       { id: 'scoutcrow', name: 'Corvo Batedor', desc: 'Corvo mecânico voa adiante revelando inimigos no caminho.', cd: [15, 14, 13, 11], range: [50, 58, 66, 76], r: 12, ai: { use: 'scout', range: 60 } },
       { id: 'sensor', name: 'Sensor de Penas', desc: 'Dispositivo oculto que revela inimigos próximos.', cd: [20, 19, 18, 16], r: 16, dur: 80, range: 10, ground: true, max: 3, ai: { use: 'ward', range: 12 } },
-      { id: 'flock', name: 'Bando Cortante', desc: 'Corvos perseguem o alvo: dano contínuo e mira perturbada.', cd: [14, 13, 12, 10], dps: [26, 38, 52, 68], ap: .25, dur: 3.5, range: 36, ai: { use: 'debuff', range: 32, los: true } },
+      { id: 'flock', name: 'Bando Cortante', desc: 'Corvos perseguem o alvo: dano contínuo e mira perturbada.', cd: [14, 13, 12, 10], dps: [28, 42, 57, 75], ap: .25, dur: 3.5, range: 36, ai: { use: 'debuff', range: 32, los: true } },
       { id: 'skyeyes', name: 'Olhos do Céu', desc: 'Revela todos os inimigos numa grande região.', cd: [100, 88, 75], r: [45, 55, 68], dur: 8, range: 110, ground: true, ai: { use: 'scoutult', range: 110 } },
     ],
   },

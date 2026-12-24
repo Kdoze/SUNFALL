@@ -7,6 +7,7 @@ Estado do jogo por área. **Pronto** significa implementado e exercitado em test
 **Partida**
 - 6 contra 6, com um humano e 11 bots, três rotas, ondas a cada 30 s, Sentinela → Guardião → Bastião → geradores → Coração Solar.
 - Proteção contra ataque sem tropas, renascimento de 10 s a 70 s conforme o relógio, retorno à base e fonte de cura.
+- A partir do minuto 35, as fortificações das duas equipes recebem dano crescente, com aviso na tela, para a partida não se arrastar.
 - Níveis de 1 a 30, Aetherium, 52 equipamentos em quatro categorias e até 12 espaços. Os bots usam a mesma loja e as mesmas regras.
 - Trem do Eclipse: captura, votação de rota, canhões, sabotagem e repetição periódica.
 - Colosso de Ferro e Serpente Solar, com fases, área de perigo e recompensa de equipe.
@@ -39,7 +40,7 @@ Estado do jogo por área. **Pronto** significa implementado e exercitado em test
 
 - **Desempenho.** O custo de processamento por quadro foi medido (cerca de 2,6 ms por quadro no ambiente de testes). A meta de 60 quadros por segundo ainda não foi confirmada em uma placa de vídeo real, porque os testes rodaram em renderização por software. Há quatro níveis de qualidade e resolução dinâmica.
 - **Som.** Os 130 sons foram conferidos por medição de volume, duração e distorção, mas a mixagem ainda não foi avaliada de ouvido.
-- **Equilíbrio.** Medido em dezenas de partidas automáticas entre bots. Agentes que dependem muito de mira ou de reflexo podem render diferente nas mãos de uma pessoa.
+- **Equilíbrio.** Medido em dezenas de partidas automáticas entre bots. No último lote de 12, todas terminaram, com média de 35,5 minutos (de 24 a 47, antes do desgaste das fortificações), sem bots presos. A Kdoze venceu 7 de 12, com 9,2 abates e 8,7 mortes por partida. São amostras pequenas: o percentual de cada agente ainda oscila bastante. Agentes que dependem muito de mira ou de reflexo podem render diferente nas mãos de uma pessoa.
 - **Elevadores.** Os bots não os usam; preferem escadas e propulsores.
 - **Vozes.** São murmúrios sintetizados com legenda, sem dublagem.
 

@@ -1,7 +1,7 @@
 // Núcleo da partida: relógio, entidades, economia, progressão, visão coletiva e condição de vitória.
 // Não depende de renderização; roda igual no navegador e em Node (testes automatizados).
 import { RNG, clamp, dist2, Path } from '../core/math.js';
-import { ECON, XP, SKILL_LEVELS, ULT_LEVELS, LEVEL_GROWTH, RESPAWN, WANTED, WAVE, STRUCTS, MOVE, TEAMS } from '../data/config.js';
+import { ECON, XP, SKILL_LEVELS, ULT_LEVELS, LEVEL_GROWTH, RESPAWN, WANTED, WAVE, WEAR, STRUCTS, MOVE, TEAMS } from '../data/config.js';
 import { AGENT, abVal } from '../data/agents.js';
 import { ITEM, itemCost, canEquip } from '../data/items.js';
 import { Unit, BASE_FX, tickStatus, addStatus, addShield, damage, heal, splash, knock, updateWeapon, tickSwing, stepProjectiles, stepPush, weaponStats, recalcFx } from './combat.js';
@@ -12,6 +12,8 @@ import { EclipseTrain, stepBosses, MapEvents, stepPickups } from './objectives.j
 
 const HC = 12, HW = 68;
 const newInput = () => ({ mx: 0, mz: 0, fire: false, aim: false, jump: false, jumpHold: false, dash: false, crouch: false, reload: false, melee: false, interact: false, mantle: false, cast: -1, item: -1, recall: false });
+// Habilidades que dependem de mira: só elas entram na taxa de acerto da análise
+export const AIMED = new Set('ricochet bounty charge shock piercer barrel ram caustic tar volatile chain whirl pointblank lance flock upslash boomerang windstep quake hangman chariot stunnade slowfield singularity rupture'.split(' '));
 const newRec = () => ({ kills: 0, deaths: 0, assists: 0, dmg: 0, taken: 0, heal: 0, selfHeal: 0, shield: 0, structDmg: 0, objectives: 0, shots: 0, hits: 0, agentHits: 0, heads: 0, gold: 0, troops: 0, camps: 0, chests: 0, cc: 0, revives: 0, interrupts: 0, casts: 0, castHits: 0, bestStreak: 0, wanted: 0, deathLog: [], killLog: [], goldLog: [], fights: 0, soloDeaths: 0, structKills: 0, dist: 0 });
 
 export class Sim {
@@ -114,7 +116,7 @@ export class Sim {
   breakStealth(a) { if (a.fx.stealth) { a.statuses = a.statuses.filter(s => s.k !== 'stealth' && s.id !== 'cloak'); recalcFx(this, a); a.quietT = 0; } }
   consumeStealthBonus(a) { if (a.stealthBonus && this.time < a.stealthUntil) { const v = a.stealthBonus; a.stealthBonus = 0; return v; } return 0; }
   onDash(a) { if (a.pas.cape) { a.capeT = this.time + 1.5; addStatus(this, a, 'haste', 1.5, .2, a, { id: 'cape' }); } if (a.pas.dashshield && this.time > (a.dsCd || 0)) { a.dsCd = this.time + 6; addShield(this, a, 120, 3, null, 'dash'); } }
-  abilityHit(a, ab, u) { if (ab.hitN !== ab.castN) { ab.hitN = ab.castN; a.rec.castHits++; } const P = a.def.passive; if (P.icd && u && u.kind === 'agent' && u.team !== a.team && this.time > (a.warpCd || 0)) { a.warpCd = this.time + P.icd; a.warp = this.time + P.dur; this.ev('warp', a); } }
+  abilityHit(a, ab, u) { if (ab.hitN !== ab.castN) { ab.hitN = ab.castN; if (AIMED.has(ab.def.id)) a.rec.castHits++; } const P = a.def.passive; if (P.icd && u && u.kind === 'agent' && u.team !== a.team && this.time > (a.warpCd || 0)) { a.warpCd = this.time + P.icd; a.warp = this.time + P.dur; this.ev('warp', a); } }
   onAgentHurt(u, src, v, o) {
     src.attackedAlly = this.time; src.attackedNear = { x: u.x, z: u.z }; if (u.channel && (u.channel.k === 'recall' || u.channel.k === 'sabotage' || (u.channel.k === 'revive' && (u.channel.hurt = (u.channel.hurt || 0) + v) > u.maxHp * .16))) this.interrupt(u, src);
     if (u.brain) u.brain.onHurt(src, v, o); this.trackFight(u, src);
@@ -131,7 +133,7 @@ export class Sim {
     if (a.mecha && i !== 3) { if (i === 0 && a.mecha.stomp <= 0) { a.mecha.stomp = 5; this.ev('slam', a, { r: 6 }); splash(this, a.x, a.y + 1, a.z, 6, 90 + a.stats.ap * .5, { src: a, type: 'ability', ab: 'mecha' }, .4, u => { if (u.kind === 'agent') { const dx = u.x - a.x, dz = u.z - a.z, d = Math.hypot(dx, dz) || 1; knock(u, dx / d * 7, dz / d * 7, 6, .4); } }); return true; } return false; }
     if (ab.rank <= 0 || a.fx.silence || (ab.cd > 0 && !(ab.def.id === 'mecha' && a.mecha))) return false;
     if (a.ride) { a.ride = null; } aim = aim || makeAim(a); const dunes = ab.def.id === 'dunes' && a.dunes, stealthOk = ['cloak', 'blink', 'spectral'].includes(ab.def.id); const first = ab.castN; ab.castN = ++this.nid; const r = CAST[ab.def.id](this, a, ab, aim);
-    if (r === false || r === 'end') { ab.castN = first; return r === 'end'; } if (!dunes) { a.rec.casts++; } if (!stealthOk && ab.def.id !== 'mooncard' && ab.def.id !== 'decoy') this.breakStealth(a);
+    if (r === false || r === 'end') { ab.castN = first; return r === 'end'; } if (!dunes && AIMED.has(ab.def.id)) a.rec.casts++; if (!stealthOk && ab.def.id !== 'mooncard' && ab.def.id !== 'decoy') this.breakStealth(a);
     if (r !== 'keep') ab.cd = abVal(ab.def.cd, ab.rank) * (1 - a.stats.cdr); if (a.def.id === 'otto') for (const q of a.abilities) if (q !== ab && q.cd > 0) q.cd = Math.max(0, q.cd - 1.2);
     if (!a.channel) a.act = a.act && a.act.k === 'slam' && a.act.t === this.time ? a.act : { k: 'cast', t: this.time, n: i, id: ab.def.id }; a.lastCast = this.time; this.ev('cast', a, { i, id: ab.def.id }); if (ab.def.id !== 'cloak') this.noise(a, i === 3 ? 70 : 32, 'habilidade'); return true;
   }
@@ -255,6 +257,7 @@ export class Sim {
     if (this.over) { this.overT = (this.overT || 0) + dt; if (this.overT > 8) return; }
     this.time += dt; this.tickN++; this.rebuildHash(); const t = this.time;
     if (this.timers.length) { const due = []; for (let i = this.timers.length - 1; i >= 0; i--) if (this.timers[i].at <= t) { due.push(this.timers[i]); this.timers.splice(i, 1); } due.sort((a, b) => a.at - b.at); for (const d of due) d.fn(); }
+    if (!this.worn && t >= WEAR.from) { this.worn = true; this.emit('wear', {}); }
     if (!this.over && t >= this.nextWave) { this.nextWave += WAVE.every; spawnWave(this); }
     this.nav.update(3); if (this.tickN % 8 === 0) this.updateVision(); if (this.tickN % 30 === 0) this.stepWanted(); for (const T of this.teams) if (T.mind && (this.tickN + T.id * 7) % 15 === 0) T.mind.update(dt * 15);
     this.stepLifts(dt); this.train.step(dt); this.mapEvents.step(dt); stepBosses(this, dt); stepCamps(this, dt); stepPickups(this, dt); this.stepPads();

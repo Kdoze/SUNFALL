@@ -1,6 +1,6 @@
 // Unidades, efeitos de estado, dano, cura, armas e projéteis.
 import { clamp, dirFrom, DEG, angleDiff, yawTo } from '../core/math.js';
-import { BACKDOOR, ECON, MIT, PHYS, mitigation } from '../data/config.js';
+import { BACKDOOR, ECON, MIT, PHYS, mitigation, wearOf } from '../data/config.js';
 import { ITEM } from '../data/items.js';
 
 let UID = 1;
@@ -99,7 +99,7 @@ export function damage(sim, u, v, o = {}) {
     if (!sim.vulnerable(u)) { sim.ev('immune', u); return 0; }
     if (src && src.kind !== 'troop' && src.kind !== 'train' && !u.pressed) v *= BACKDOOR;
     if (isAg) v *= (o.structMult || 1) * (o.type === 'ability' ? .55 : .8) * (1 + (sim.teams[src.team].buffs.colosso > sim.time ? .15 : 0)); if (isAg && src.def.id === 'brutus' && o.expl) v *= 1.2;
-    if (u.fortify > sim.time) v *= .5;
+    if (u.fortify > sim.time) v *= .5; v *= wearOf(sim.time);
   }
   if (u.kind === 'boss' && src) v *= isAg ? 1 : .4;
   if (src && src.kind === 'structure' && sim.teams[u.team] && sim.teams[u.team].buffs.colosso > sim.time) v *= .65;
