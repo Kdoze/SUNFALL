@@ -11,16 +11,24 @@ export const MOVE = {
 };
 export const ECON = {
   start: 600, passive: 1.55, troopShare: 28, troopRadius: 38,
-  troop: { melee: 42, ranged: 38, support: 46, siege: 96 }, lastHitShare: .45,
-  kill: 260, killPerLevel: 16, assist: .5, firstBlood: 150,
+  troop: { melee: 38, ranged: 34, support: 42, siege: 88, mini: 12, bomb: 34 }, lastHitShare: .38,
+  // Abate: quem finaliza leva menos no fim de jogo e o resto do time divide um butim, para ninguém disparar sozinho
+  kill: 240, killPerLevel: 11, killTeam: .1, assist: .5, firstBlood: 150,
   structure: { sentinel: 280, guardian: 380, bastion: 480, generator: 420, core: 0 },
-  camp: { small: 95, medium: 170, large: 300 }, chest: 95, chestGrow: 9, goldRush: 45, boss: 420, train: 160,
-  xpPerGold: 1, sell: .6,
+  camp: { swarm: 78, small: 95, medium: 170, large: 300 }, chest: 95, chestGrow: 9, goldRush: 45, boss: 420, train: 160,
+  xpPerGold: 1, sell: .5,
 };
 // XP acumulado para cada nível (1..30)
 export const XP = (() => { const a = [0, 0]; let t = 0; for (let l = 2; l <= 30; l++) { t += 190 + (l - 2) * 62; a[l] = t; } return a; })();
 export const SKILL_LEVELS = [1, 2, 3, 5, 6, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25];
 export const ULT_LEVELS = [5, 12, 19]; // nível mínimo por grau da suprema
+// Nível mínimo para cada grau de uma habilidade comum: ninguém leva uma só ao máximo enquanto as outras ficam no chão.
+export const RANK_LEVELS = [1, 4, 8, 13];
+// Limites de acúmulo: o que passar do teto brando rende só a fração indicada; recarga e roubo de vida têm teto firme.
+export const STACK = { speed: [1.1, .5], dmg: [.55, .6], cdr: .4, lifesteal: .16, slowRes: .7 };
+export const softCap = (v, [cap, k]) => v > cap ? cap + (v - cap) * k : v;
+// Experiência alcança: abaixo da média da partida rende mais, acima rende menos. Vale para os doze agentes.
+export const CATCHUP = { k: .05, min: .75, max: 1.4 };
 export const LEVEL_GROWTH = { hp: .044, dmg: .022, regen: .05, bonusHp: .03, bonusDmg: .03, ap: 3.2 };
 // Renascimento cresce com o relógio: ~10 s no início, 60–70 s a partir dos 35 min. É o que permite fechar partidas.
 export const RESPAWN = (lvl, time = 0) => Math.min(70, 9.6 + 52 * Math.pow(Math.min(1, time / 2100), 1.25) + lvl * .27);
@@ -34,11 +42,15 @@ export const PHYS = new Set(['ricochet', 'turret', 'charge', 'shock', 'beartrap'
 export const DMG_TYPE = { bal: 'Balístico', aet: 'Aetherium', true: 'Verdadeiro' };
 // “Procurado”: recompensa extra por sequência ou grande vantagem de Aetherium. Não altera atributos de ninguém.
 export const WANTED = { streak: [3, 4, 5, 7, 9], lead: [.3, .45, .62, .85, 1.2], leadFrom: 420, min: 90, perStreak: 70, leadGold: 420, max: 900, helperShare: .4, ambush: .12, slump: .82, slumpMin: .4 };
-export const WAVE = { first: 12, every: 30, comp: ['melee', 'melee', 'melee', 'ranged', 'ranged', 'support'], siegeEach: 3, growth: .055, speed: 5.0, rushSpeed: 9.5 };
+export const WAVE = { first: 12, every: 30, comp: ['melee', 'melee', 'melee', 'ranged', 'ranged', 'support'], siegeEach: 3, minis: 3, minisLate: 14, bombEach: 2, growth: .055, speed: 5.0, rushSpeed: 9.5 };
 export const TROOPS = {
   melee: { hp: 290, dmg: 13, rate: 1.0, range: 2.3, radius: .5, height: 1.75, structMult: .75 },
   ranged: { hp: 190, dmg: 17, rate: .8, range: 17, radius: .45, height: 1.7, structMult: .8 },
   support: { hp: 230, dmg: 7, rate: .8, range: 15, radius: .45, height: 1.7, heal: 13, healR: 9, structMult: .5 },
+  // Miudezas: correm na frente, absorvem tiros de torre e valem pouco
+  mini: { hp: 92, dmg: 6, rate: 1.25, range: 1.7, radius: .34, height: .95, structMult: .4, speedMult: 1.16 },
+  // Tatu-Bomba: rola até o alvo, arma o pavio e explode; abatido por um agente, estoura no meio da própria tropa
+  bomb: { hp: 210, dmg: 74, rate: 1, range: 2.1, radius: .55, height: 1.15, structMult: 3.4, speedMult: 1.05, boom: 3.4, fuse: .75 },
   siege: { hp: 720, dmg: 48, rate: .42, range: 22, radius: 1.0, height: 2.2, structMult: 2.6, splash: 2.4 },
 };
 export const STRUCTS = {
@@ -52,12 +64,23 @@ export const BACKDOOR = .22; // fração do dano recebido por estruturas sem tro
 // Desgaste: a partir do minuto 35 as estruturas das duas equipes recebem dano crescente, para a partida não passar de ~45 min
 export const WEAR = { from: 2100, perMin: .09, max: 1.2 };
 export const wearOf = t => t > WEAR.from ? 1 + Math.min(WEAR.max, (t - WEAR.from) / 60 * WEAR.perMin) : 1;
+export const TROOP_NAMES = { melee: 'Tropa de choque', ranged: 'Atirador da tropa', support: 'Portador da chama', siege: 'Canhão de cerco', mini: ['Engrenito', 'Diabrete'], bomb: ['Tatu-Bomba', 'Frasco Rolante'] };
+// Pontos de coleta espalhados pelo mapa. Quebrar rende Aetherium e experiência a quem deu o golpe final (e parte a quem está junto).
+export const NODES = {
+  vein: { name: 'Veio de Aetherium', hp: 440, gold: 58, share: .4, respawn: 95, radius: .95, height: 1.7, icon: 'crystal' },
+  cache: { name: 'Caixote de suprimentos', hp: 150, gold: 26, share: .3, heal: .14, ammo: 1, respawn: 75, radius: .6, height: 1.1, icon: 'coin' },
+  idol: { name: 'Ídolo Solar', hp: 1500, gold: 140, share: .5, buff: 40, respawn: 170, radius: 1.15, height: 3.1, icon: 'star' },
+  powder: { name: 'Barril de pólvora', hp: 40, boom: 4.4, dmg: 90, respawn: 60, radius: .5, height: 1.15 },
+};
+export const NODE_GROWTH = { hp: .05, gold: .035 };
 export const CAMPS = {
+  swarm: { mobs: [['escaravelho', -1.4, 0], ['escaravelho', 1.4, .3], ['escaravelho', 0, 1.6], ['escaravelho', .2, -1.5]], respawn: 65, first: 45 },
   small: { mobs: [['coiote', -1.6, 0], ['coiote', 1.6, .6], ['coiote', 0, 2]], respawn: 85, first: 75 },
   medium: { mobs: [['javali', 0, 0], ['coiote', -2.4, 1], ['coiote', 2.4, 1]], respawn: 110, first: 90 },
   large: { mobs: [['golem', 0, 0], ['javali', -3, 1.4]], respawn: 150, first: 120 },
 };
 export const MOBS = {
+  escaravelho: { name: 'Escaravelho de Cobre', hp: 125, dmg: 9, rate: 1.1, range: 1.9, speed: 6.2, radius: .45, height: .8 },
   coiote: { name: 'Coiote de Sílex', hp: 260, dmg: 15, rate: 1.0, range: 2.4, speed: 6.6, radius: .55, height: 1.2 },
   javali: { name: 'Javali Couraçado', hp: 620, dmg: 32, rate: .7, range: 2.8, speed: 5.4, radius: .85, height: 1.6 },
   golem: { name: 'Golem de Aetherium', hp: 1250, dmg: 58, rate: .55, range: 4, speed: 3.6, radius: 1.2, height: 3, slam: 4.5 },

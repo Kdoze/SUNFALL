@@ -6,7 +6,7 @@ import { Unit, damage, splash, addStatus, heal, knock } from './combat.js';
 const G = {}, P = {};
 export function spawnWave(sim) {
   const n = ++sim.waveN, min = sim.time / 60, k = 1 + min * WAVE.growth;
-  const comp = WAVE.comp.slice(); if (n % WAVE.siegeEach === 0) comp.push('siege'); if (min > 22) comp.push('melee'); if (min > 32) comp.push('ranged', 'siege');
+  const comp = [...Array(WAVE.minis + (min > WAVE.minisLate ? 1 : 0)).fill('mini'), ...WAVE.comp]; if (n % WAVE.bombEach === 0) comp.push('bomb'); if (n % WAVE.siegeEach === 0) comp.push('siege'); if (min > 22) comp.push('melee'); if (min > 32) comp.push('ranged', 'siege');
   for (const team of [0, 1]) for (const lane of ['top', 'mid', 'bot']) {
     const path = sim.map.lanes[lane], boss = sim.teams[team].buffs.colosso > sim.time ? 1.35 : 1;
     // Tropas da rota com o gerador inimigo exposto marcham mais fortes
@@ -25,11 +25,13 @@ export function stepTroop(sim, u, dt) {
   if (stun) { u.vx = u.vz = 0; return; }
   if (u.lost) { const q = path.project(u.x, u.z, {}); u.d = q.d; u.lost = false; }
   if (u.think <= 0) { u.think = .38 + sim.rng.next() * .1; u.tgt = pickTroopTarget(sim, u); if (T.heal) { u.healT = null; let w = .92; sim.near(u.x, u.z, T.healR, q => { if (q.team === u.team && q.alive && (q.kind === 'troop' || q.kind === 'agent') && q !== u) { const f = q.hp / q.maxHp; if (f < w) { w = f; u.healT = q; } } }); } }
-  const t = u.tgt && u.tgt.alive && !u.tgt.fx.stealth && !u.tgt.fx.spectral ? u.tgt : null;
+  const t = u.tgt && u.tgt.alive && !u.tgt.fx.stealth && !u.tgt.fx.spectral ? u.tgt : null, ts = T.speedMult || 1;
+  if (u.arm) { u.vx = u.vz = 0; if (sim.time >= u.arm) explodeBomb(sim, u); return; }
   if (T.heal && u.healT && u.healT.alive && u.cd <= 0) { u.cd = 1 / T.rate; heal(sim, u.healT, T.heal * (u.maxHp / T.hp), null, { quiet: true }); sim.ev('troopheal', u, { to: u.healT }); }
   if (t) {
     u.rush = false; const dx = t.x - u.x, dz = t.z - u.z, d = Math.hypot(dx, dz) || 1; u.yaw = dampAngle(u.yaw, yawTo(dx, dz), 9, dt);
     if (d - t.radius > T.range) { mv = true; tx = dx / d; tz = dz / d; }
+    else if (T.boom) { u.arm = sim.time + T.fuse; u.atkT = sim.time; sim.hazard(u.x, u.y, u.z, T.boom, u.team, T.fuse, 'slam'); sim.ev('bombarm', u, {}); }
     else if (u.cd <= 0 && !u.fx.disarm) {
       u.cd = 1 / T.rate; u.atkT = sim.time; const v = u.dmg * (t.kind === 'structure' ? T.structMult : t.kind === 'agent' ? .85 : 1);
       if (T.splash) { sim.projectile({ kind: 'shell', src: u, team: u.team, x: u.x, y: u.y + 2, z: u.z, ...sim.lobVel(u.x, u.y + 2, u.z, t.x, t.y + 1, t.z, 1.1), grav: 18, r: .3, life: 2, dmg: v, splash: T.splash, type: 'troop' }); }
@@ -37,24 +39,29 @@ export function stepTroop(sim, u, dt) {
     }
   } else { // segue a rota
     if (u.rush && Math.abs(u.d - path.length / 2) < 60) u.rush = false;
-    const sp = (u.rush ? WAVE.rushSpeed : WAVE.speed) * u.fx.speedMul; u.d += u.dir * sp * dt; if (u.d < 0 || u.d > path.length) u.d = clamp(u.d, 0, path.length);
+    const sp = (u.rush ? WAVE.rushSpeed : WAVE.speed * ts) * u.fx.speedMul; u.d += u.dir * sp * dt; if (u.d < 0 || u.d > path.length) u.d = clamp(u.d, 0, path.length);
     const p = path.at(u.d, P), gx = p.x - p.dz * u.off, gz = p.z + p.dx * u.off, dx = gx - u.x, dz = gz - u.z, d = Math.hypot(dx, dz);
     if (d > .05) { mv = true; tx = dx / d; tz = dz / d; } if (d > 6) u.d -= u.dir * sp * dt; u.spd = Math.min(sp * 1.15, d / dt); u.yaw = dampAngle(u.yaw, d > .3 ? yawTo(dx, dz) : yawTo(p.dx * u.dir, p.dz * u.dir), 8, dt);
   }
-  const base = t ? WAVE.speed * u.fx.speedMul : u.spd || 0; let vx = mv && !u.fx.root ? tx * base : 0, vz = mv && !u.fx.root ? tz * base : 0;
+  const base = t ? WAVE.speed * ts * u.fx.speedMul : u.spd || 0; let vx = mv && !u.fx.root ? tx * base : 0, vz = mv && !u.fx.root ? tz * base : 0;
   // Separação entre tropas próximas
   if (t || (sim.tickN + u.id) % 3 === 0) { let sx = 0, sz = 0; sim.near(u.x, u.z, 1.6, q => { if (q !== u && q.kind === 'troop' && q.alive) { const dx = u.x - q.x, dz = u.z - q.z, d = Math.hypot(dx, dz) || .1, m = u.radius + q.radius + .25; if (d < m) { sx += dx / d * (m - d); sz += dz / d * (m - d); } } }); u.sx = sx * 5; u.sz = sz * 5; }
   vx += u.sx || 0; vz += u.sz || 0; u.vx = vx; u.vz = vz; u.x += vx * dt; u.z += vz * dt;
   if (t && (sim.tickN + u.id) % 2 === 0) { sim.map.col.resolve(u, u.radius * .8, u.y + .6, u.y + 1.5, G, u.team); const q = path.project(u.x, u.z, {}); if (q.off < 14) u.d = q.d; else { u.tgt = null; } }
   sim.map.col.ground(u.x, u.z, u.y, 1.3, 0, G); u.y += (G.h - u.y) * Math.min(1, dt * 16);
 }
+// Estouro do pavio: atinge o outro time e castiga estruturas.
+function explodeBomb(sim, u) {
+  const T = u.T, x = u.x, y = u.y, z = u.z; if (!u.alive) return; sim.near(x, z, T.boom + 3, q => { if (q.kind === 'structure' && q.team !== u.team && q.alive && Math.hypot(q.x - x, q.z - z) - q.radius < T.boom) damage(sim, q, u.dmg * (T.structMult - 1), { src: u, type: 'troop' }); });
+  splash(sim, x, y + .6, z, T.boom, u.dmg, { src: u, type: 'troop' }, .45); sim.ev('explosion', null, { x, y: y + .6, z, r: T.boom, kind: 'cannon' }); sim.noise(u, 45, 'explosão'); u.alive = false; u.removed = true; u.hp = 0; u.deadAt = sim.time;
+}
 function pickTroopTarget(sim, u) {
   let best = null, bs = -1e9; const R = Math.max(u.T.range + 2, 15);
   sim.near(u.x, u.z, 30, q => {
     if (q.team === u.team || !q.alive || !q.targetable || q.fx.stealth || q.fx.spectral || q.hidden || q.kind === 'mob' || q.kind === 'boss' || Math.abs(q.y - u.y) > 6) return;
     const d = Math.hypot(q.x - u.x, q.z - u.z) - q.radius; let s;
-    if (q.kind === 'structure') { if (d > Math.max(u.T.range, 9) + 3 || !sim.vulnerable(q)) return; s = (u.type === 'siege' ? 60 : 22) - d; }
-    else if (d > R) return; else if (q.kind === 'troop') s = 40 - d; else if (q.kind === 'agent') { if (q.y - u.y > 3) return; s = (sim.time - (q.attackedAlly || -9) < 2 ? 46 : 18) - d * 1.3; } else s = 20 - d;
+    if (q.kind === 'structure') { if (d > Math.max(u.T.range, 9) + 3 || !sim.vulnerable(q)) return; s = (u.type === 'siege' ? 60 : u.type === 'bomb' ? 48 : 22) - d; }
+    else if (d > R) return; else if (q.kind === 'troop') s = 40 - d - (q.type === 'mini' && u.type !== 'mini' ? 3 : 0); else if (q.kind === 'agent') { if (q.y - u.y > 3) return; s = (sim.time - (q.attackedAlly || -9) < 2 ? 46 : 18) - d * 1.3; } else s = 20 - d;
     if (q === u.tgt) s += 6; if (s > bs) { bs = s; best = q; }
   });
   if (best && best.kind === 'agent' && sim.map.lanes[u.lane].project(best.x, best.z, {}).off > 15) return null; return best;

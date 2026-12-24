@@ -8,7 +8,7 @@ import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { btn, h, snd } from './ui/dom.js';
 import { load, record, save } from './save/store.js';
-import { DIFF_LEVEL } from './data/ai.js';
+import { DIFF_LEVEL, rivalLevel } from './data/ai.js';
 const $ = s => document.querySelector(s), wait = (t = 0) => new Promise(r => setTimeout(r, t)), ld = $('#load'), bar = ld.querySelector('i'), msg = ld.querySelector('.msg');
 const prog = (p, t) => { bar.style.width = Math.round(p * 100) + '%'; if (t) msg.textContent = t; };
 
@@ -22,7 +22,7 @@ async function boot() {
   const end = () => { if (ses) { ses.dispose(); ses = null; } scene.enter('home'); audio.menu(true); };
   async function start(o) {
     menu.hide(); audio.menu(false); veil(o.mode === 'train' ? 'Preparando os bonecos' : 'Preparando a fronteira'); await wait(60); const k = o.level || store.settings.difficulty, lv = k === 'adaptativa' ? store.adapt : DIFF_LEVEL[k] ?? 1; scene.leave(); if (o.mode !== 'watch') input.take(store.settings.autoFull); else if (store.settings.autoFull) input.full();
-    ses = app.ses0 = new Session(eng, { ...o, level: k, levelN: lv, skills: [lv, lv], store, input, hud, audio, onEnd: sum => { const w = o.mode === 'watch'; if (!w && sum.ranked) Object.assign(sum, record(sum)); end(); if (w) menu.show('home'); else menu.show('result', sum); }, onQuit: () => { const s = ses, ab = o.mode === 'match' && !s.sim.over && s.sim.time > 60; let sum = null; if (ab) { sum = s.summary(); sum.win = false; sum.perf = Math.min(sum.perf, .2); Object.assign(sum, record(sum)); } end(); if (sum) menu.show('result', sum); else menu.show('home'); } }); eng.mode = ses; eng.setFov(store.settings.fov); await wait(120); unveil();
+    ses = app.ses0 = new Session(eng, { ...o, level: k, levelN: lv, skills: o.mode === 'match' ? [0, 1].map(t => t === (o.team || 0) ? lv : rivalLevel(lv)) : [lv, lv], store, input, hud, audio, onEnd: sum => { const w = o.mode === 'watch'; if (!w && sum.ranked) Object.assign(sum, record(sum)); end(); if (w) menu.show('home'); else menu.show('result', sum); }, onQuit: () => { const s = ses, ab = o.mode === 'match' && !s.sim.over && s.sim.time > 60; let sum = null; if (ab) { sum = s.summary(); sum.win = false; sum.perf = Math.min(sum.perf, .2); Object.assign(sum, record(sum)); } end(); if (sum) menu.show('result', sum); else menu.show('home'); } }); eng.mode = ses; eng.setFov(store.settings.fov); await wait(120); unveil();
   }
   const vl = h('div', 'load out', '<div><h1>SUNFALL</h1><p></p></div>'); document.body.append(vl); const veil = t => { vl.querySelector('p').textContent = t; vl.classList.remove('out'); }, unveil = () => vl.classList.add('out');
   // Mouse: um clique no cenário assume o controle; perder a captura pausa a partida

@@ -85,7 +85,7 @@ export class GB {
   face(P, k = [1, 1, 1, 1], uv) { const [a, b, c, d] = P, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const w = Math.hypot(ux, uy, uz) * this.us, h = Math.hypot(vx, vy, vz) * this.us; uv = uv || [[0, 0], [w, 0], [w, h], [0, h]]; const I = P.map((p, i) => this.v(p[0], p[1], p[2], nx, ny, nz, uv[i][0], uv[i][1], k[i])); if (I.length === 4) this.quad(...I); else this.tri(...I); return this; }
   // Caixa com chanfro: bordas claras captam a luz e evitam aspecto de protótipo
   box(x, y, z, hx, hy, hz, o = {}) {
-    const b = Math.min(o.b ?? .04, hx * .45, hy * .45, hz * .45), us = this.us, kb = o.kb ?? .72, kt = o.kt ?? 1.06, off = o.off ?? (x * .37 + z * .53), sk = o.skip || '', tx = o.tx ?? 1, tz = o.tz ?? tx; const Y = s => s > 0 ? kt : kb;
+    const b = Math.min(o.nb ? .003 : o.b ?? .04, hx * .45, hy * .45, hz * .45), us = this.us, kb = o.kb ?? .72, kt = o.kt ?? 1.06, off = o.off ?? (x * .37 + z * .53), sk = o.skip || '', tx = o.tx ?? 1, tz = o.tz ?? tx; const Y = s => s > 0 ? kt : kb;
     const px = (s, t) => (s > 0 ? tx : 1) * t, pz = (s, t) => (s > 0 ? tz : 1) * t; // afinamento no topo
     const F = (ax, s, uh, vh, fn, n, rot) => { const I = []; for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const q = fn(a, c), U = a * uh * us + off, W = c * vh * us + off * .7; I.push(this.v(x + q[0], y + q[1], z + q[2], ...n, rot ? W : U, rot ? U : W, Y(q[1]))); } this.quad(...I); };
     const X = hx, Z = hz, H = hy, rv = !!o.rv;

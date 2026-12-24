@@ -158,7 +158,7 @@ export function splash(sim, x, y, z, r, v, o, fall = .5, each) {
     if (u.kind !== 'structure' && !sim.map.col.los(x, y + .4, z, u.x, u.y + Math.min(1.2, u.height * .6), u.z, src.team)) return;
     damage(sim, u, v * (1 - fall * clamp(d / r, 0, 1)), { ...o, x: u.x, y: cy, z: u.z }); if (each && u.alive) each(u); if (u.kind === 'agent' || u.kind === 'mob') n++;
   });
-  sim.hitDest(x, y, z, r, v * (o.destMult || 1)); return n;
+  sim.hitDest(x, y, z, r, v * (o.destMult || 1), src); return n;
 }
 export function knock(u, dx, dz, up, t = .35) { if (u.kind === 'structure' || u.kind === 'boss' || u.fx.unstop || u.fx.invuln) return; if (u.kind === 'agent') { u.vx = dx; u.vz = dz; u.vy = up; u.grounded = false; u.knockT = t; u.force = null; u.dashT = 0; u.ride = null; u.mantle = null; u.ledge = null; } else { u.x += dx * .12; u.z += dz * .12; } }
 
@@ -236,7 +236,7 @@ export function meleeHit(sim, a, dmg, reach, arc, type = 'melee') {
     let v = dmg; if (a.def.id === 'luna') { const bx = -Math.sin(u.yaw), bz = -Math.cos(u.yaw); if ((dx * bx + dz * bz) / d > .3) v *= 1.22; } if (a.def.id === 'kai' && (!a.grounded || sim.time - a.specialAir < 1.2)) v *= 1.18; if (a.furyT > sim.time) v *= 1.3;
     v += sim.consumeStealthBonus(a); damage(sim, u, v, { src: a, type, x: u.x - dx / d * u.radius, y: cy, z: u.z - dz / d * u.radius }); if (u.kind === 'agent' && type === 'melee') knock(u, dx / d * 3.5, dz / d * 3.5, 1.5, .15); onWeaponHit(sim, a, u, type === 'weapon'); n++;
   });
-  sim.hitDest(cx + D3.x * 1.6, cy, cz + D3.z * 1.6, 1.4, dmg * 1.4); return n;
+  sim.hitDest(cx + D3.x * 1.6, cy, cz + D3.z * 1.6, 1.4, dmg * 1.4, a); return n;
 }
 function shoot(sim, a, w, ws) {
   a.firing = true; a.lastShot = sim.time; a.act = { k: 'fire', t: sim.time, n: (a.shotN = (a.shotN || 0) + 1) };
@@ -266,7 +266,7 @@ function shoot(sim, a, w, ws) {
       v += i ? 0 : cloakBonus; v = passiveMul(sim, a, u, v, t); damage(sim, u, v, { ...base, crit, head, dt: w.dt, x: hx, y: hy, z: hz, expl: false }); if (damage.blocked) { if (!sim.headless && i < 5) sim.ev('tracer', a, { x: hx - D3.x * .8, y: hy - D3.y * .8, z: hz - D3.z * .8, w: w.kind, hit: null, wall: null, duel, i }); continue; } onWeaponHit(sim, a, u, true, i); anyHit = true; if (u.kind === 'agent') { enemyHit = true; if (head) a.rec.heads++; }
       if (duel && u.kind === 'agent') addStatus(sim, u, 'slow', .8, .3, a);
       if (a.overT > sim.time) splash(sim, hx, hy, hz, 2.4, a.overSplash, { src: a, type: 'ability', ab: 'overload' }, .4);
-    } else if (wc || terr) { if (wc && wc.dest) sim.damageDest(wc.dest, dmg * (w.pellets ? 1.2 : 1)); if (wc && wc.hpShield) wc.hpShield(dmg * falloff(w, t), a); }
+    } else if (wc || terr) { if (wc && wc.dest) sim.damageDest(wc.dest, dmg * (w.pellets ? 1.2 : 1), a); if (wc && wc.hpShield) wc.hpShield(dmg * falloff(w, t), a); }
     if (!sim.headless && (i < 5 || i % 2 === 0)) sim.ev('tracer', a, { x: hx, y: hy, z: hz, w: w.kind, hit: HIT.u, wall: !HIT.u && (wc || terr), n: wn, mat: wc ? wc.mat : terr ? 'sand' : null, duel, i });
     if (t < 60) sim.noiseAt(hx, hy, hz, 9, a, 'impacto');
   }
@@ -300,7 +300,7 @@ export function stepProjectiles(sim, dt) {
       const t = HIT.t; p.x += dx * t; p.y += dy * t; p.z += dz * t;
       if (HIT.u) { const u = HIT.u, head = HIT.head; hitProjectile(sim, p, u, head); if (!p.pierce || p.eaten) dead = true; else (p.done ||= new Set()).add(u.id); }
       else if (wall) {
-        if (wc && wc.hpShield) { wc.hpShield(p.dmg || 40, p.src); dead = true; } else if (wc && wc.dest && p.dmg) sim.damageDest(wc.dest, p.dmg);
+        if (wc && wc.hpShield) { wc.hpShield(p.dmg || 40, p.src); dead = true; } else if (wc && wc.dest && p.dmg) sim.damageDest(wc.dest, p.dmg, p.src);
         if (!dead) { if (p.bounce > 0) { p.bounce--; const d = p.vx * nx + p.vy * ny + p.vz * nz; p.vx = (p.vx - 2 * d * nx) * p.rest; p.vy = (p.vy - 2 * d * ny) * p.rest; p.vz = (p.vz - 2 * d * nz) * p.rest; p.x += nx * .05; p.y += ny * .05; p.z += nz * .05; } else { dead = true; p.hitWall = wc || wt; p.nx = nx; p.ny = ny; p.nz = nz; } }
         if (p.weapon && !p.splash) sim.ev('impact', null, { x: p.x, y: p.y, z: p.z, n: [nx, ny, nz], mat: wc ? wc.mat : 'sand', kind: p.kind });
       }

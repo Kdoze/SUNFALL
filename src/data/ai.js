@@ -1,10 +1,10 @@
 // Parâmetros de inteligência artificial: dificuldades, personalidades e nomes.
 // A dificuldade muda habilidade de percepção, mira, comunicação e estratégia — nunca vida ou dano.
 export const DIFFS = {
-  iniciante: { name: 'Iniciante', react: [.45, .70], turn: 330, acc: 9, trackErr: 2.6, flick: .3, recoilCtl: .35, lead: .45, tactics: .3, mapSense: .3, comms: .35, abil: .4, dodge: .22, think: 1.7, shop: .6, coord: .3 },
-  normal: { name: 'Normal', react: [.32, .50], turn: 430, acc: 12, trackErr: 1.75, flick: .22, recoilCtl: .55, lead: .68, tactics: .55, mapSense: .55, comms: .6, abil: .62, dodge: .42, think: 1.25, shop: .8, coord: .55 },
-  dificil: { name: 'Difícil', react: [.23, .38], turn: 540, acc: 15, trackErr: 1.2, flick: .16, recoilCtl: .74, lead: .84, tactics: .78, mapSense: .78, comms: .82, abil: .82, dodge: .62, think: .95, shop: .95, coord: .8 },
-  especialista: { name: 'Especialista', react: [.18, .32], turn: 640, acc: 18, trackErr: .85, flick: .12, recoilCtl: .86, lead: .94, tactics: .95, mapSense: .95, comms: 1, abil: .95, dodge: .78, think: .75, shop: 1, coord: .97 },
+  iniciante: { name: 'Iniciante', react: [.42, .64], turn: 350, acc: 10, trackErr: 2.3, head: .08, flick: .28, recoilCtl: .4, lead: .5, tactics: .36, mapSense: .4, comms: .4, abil: .46, dodge: .28, think: 1.55, shop: .65, coord: .4 },
+  normal: { name: 'Normal', react: [.24, .38], turn: 530, acc: 14.6, trackErr: 1.24, head: .43, flick: .17, recoilCtl: .72, lead: .82, tactics: .76, mapSense: .76, comms: .76, abil: .8, dodge: .6, think: 1.05, shop: .9, coord: .74 },
+  dificil: { name: 'Difícil', react: [.20, .32], turn: 620, acc: 17, trackErr: .96, head: .55, flick: .14, recoilCtl: .83, lead: .9, tactics: .88, mapSense: .88, comms: .9, abil: .9, dodge: .7, think: .82, shop: 1, coord: .9 },
+  especialista: { name: 'Especialista', react: [.16, .26], turn: 760, acc: 20, trackErr: .66, head: .68, flick: .1, recoilCtl: .92, lead: .97, tactics: .98, mapSense: .98, comms: 1, abil: .98, dodge: .84, think: .64, shop: 1, coord: 1 },
 };
 const KEYS = ['iniciante', 'normal', 'dificil', 'especialista'];
 // Interpola dificuldades: nível contínuo 0..3 (usado pelo modo adaptativo e pelo ranking).
@@ -12,6 +12,9 @@ export function diffAt(level) {
   level = Math.max(0, Math.min(3, level)); const i = Math.min(2, Math.floor(level)), t = level - i, A = DIFFS[KEYS[i]], B = DIFFS[KEYS[i + 1]], o = {};
   for (const k in A) o[k] = k === 'name' ? (t < .5 ? A.name : B.name) : Array.isArray(A[k]) ? A[k].map((v, j) => v + (B[k][j] - v) * t) : A[k] + (B[k] - A[k]) * t; o.level = level; return o;
 }
+// Emparelhamento: o time adversário é escolhido um pouco acima para compensar um humano que joga melhor que os bots do próprio time.
+const RIVAL = [.1, .25, .3, 0];
+export const rivalLevel = lv => { const i = Math.min(2, Math.floor(lv)), t = lv - i; return Math.min(3, lv + RIVAL[i] + (RIVAL[i + 1] - RIVAL[i]) * t); };
 export const DIFF_LEVEL = { iniciante: 0, normal: 1, dificil: 2, especialista: 3 };
 
 const P = (name, o) => ({ name, aggr: .5, patience: .5, prec: .5, reflex: .5, courage: .5, coop: .5, creat: .5, map: .5, objective: .5, predict: .5, ...o });

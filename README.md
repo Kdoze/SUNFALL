@@ -43,13 +43,14 @@ Em *Configurações → Vídeo*, a opção *Tela cheia ao iniciar a partida* vem
 
 Cada rota tem três estruturas: Sentinela, Guardião Mecânico e Bastião. Derrube as três de uma rota para expor os dois geradores; sem geradores, o Coração Solar fica vulnerável. Estruturas longe das suas tropas resistem quase totalmente ao dano.
 
-Dinheiro (Aetherium) vem de tropas, criaturas, baús, eliminações e objetivos. O Trem do Eclipse chega aos 8 minutos: a equipe que o capturar escolhe a rota por onde ele avança com seus canhões. O Colosso de Ferro e a Serpente Solar dão bônus a quem os derrota.
+Dinheiro (Aetherium) vem de tropas, criaturas, baús, eliminações, objetivos e pontos de coleta: veios, caixotes de suprimentos e Ídolos Solares espalhados pelo mapa, que voltam depois de quebrados. Quem abate leva a maior parte, e o resto do time divide um butim. O Trem do Eclipse chega aos 8 minutos: a equipe que o capturar escolhe a rota por onde ele avança com seus canhões. O Colosso de Ferro e a Serpente Solar dão bônus a quem os derrota.
 
 ## O que tem dentro
 
 - 17 agentes, cada um com arma, passiva, três habilidades e suprema próprias.
 - 52 equipamentos em quatro categorias, com até 12 espaços.
-- 11 bots que enxergam, ouvem, lembram, erram, conversam e fazem planos em equipe, em quatro dificuldades mais a adaptativa.
+- 11 bots que enxergam, ouvem, lembram, erram, conversam e fazem planos em equipe: jogam em dupla por rota, reforçam a que aperta e caçam quem dispara na frente, em quatro dificuldades mais a adaptativa.
+- Ondas com seis tipos de tropa, de miudezas que correm na frente a bombas rolantes que explodem nas estruturas.
 - Três rotas, regiões neutras, túneis, trilhos aéreos, dois chefes e cinco eventos dinâmicos.
 - Ranking offline, histórico, estatísticas e análise da partida com sugestões.
 - Campo de treinamento e modo observador, em que os 12 agentes são bots e dá para ver rotas, percepção e influência da IA.
@@ -62,7 +63,7 @@ O jogo não tem etapa de compilação: o que está no repositório é o que roda
 node tools/tests.mjs
 ```
 
-Testes das regras, dos dados e da Kdoze.
+Testes das regras, da economia, dos dados, das rotas e da Kdoze.
 
 ```bash
 node tools/simulate.mjs 4 2 100

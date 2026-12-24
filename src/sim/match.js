@@ -1,7 +1,7 @@
 // Núcleo da partida: relógio, entidades, economia, progressão, visão coletiva e condição de vitória.
 // Não depende de renderização; roda igual no navegador e em Node (testes automatizados).
 import { RNG, clamp, dist2, Path } from '../core/math.js';
-import { ECON, XP, SKILL_LEVELS, ULT_LEVELS, LEVEL_GROWTH, RESPAWN, WANTED, WAVE, WEAR, STRUCTS, MOVE, TEAMS } from '../data/config.js';
+import { ECON, CATCHUP, XP, SKILL_LEVELS, ULT_LEVELS, RANK_LEVELS, STACK, softCap, LEVEL_GROWTH, RESPAWN, WANTED, WAVE, WEAR, STRUCTS, MOVE, TEAMS, NODES, NODE_GROWTH } from '../data/config.js';
 import { AGENT, abVal } from '../data/agents.js';
 import { ITEM, itemCost, canEquip } from '../data/items.js';
 import { Unit, BASE_FX, tickStatus, addStatus, addShield, damage, heal, splash, knock, updateWeapon, tickSwing, stepProjectiles, stepPush, weaponStats, recalcFx } from './combat.js';
@@ -22,9 +22,9 @@ export class Sim {
     this.map = world.map; this.nav = world.nav; this.headless = headless; this.rng = new RNG(seed); this.seed = seed; this.difficulty = difficulty; this.time = 0; this.tickN = 0;
     this.units = []; this.agents = []; this.structs = []; this.projectiles = []; this.zones = []; this.hazards = []; this.sticky = []; this.timers = []; this.events = []; this.sounds = []; this.sseq = 0; this.log = []; this.listeners = [];
     this.nuggets = []; this.nid = 1; this.waveN = 0; this.nextWave = WAVE.first; this.over = false; this.winner = -1; this.transportOff = false; this.firstBlood = false; this.collapsed = false; this.hash = Array.from({ length: HW * HW }, () => []);
-    this.map.col.dyn.length = 0; for (const d of this.map.destructibles) { d.dead = false; d.hp = d.maxHp; d.col.off = false; } this.nav.blocked2 = null;
+    this.map.col.dyn.length = 0; for (const d of this.map.destructibles) { d.dead = false; d.hp = d.maxHp; d.col.off = false; if (d.node) this.setupNode(d); } this.nodes = this.map.destructibles.filter(d => d.node && NODES[d.node].gold); this.nav.blocked2 = null;
     this.teams = [0, 1].map(i => ({ id: i, kills: 0, gold: 0, buffs: { colosso: 0, serpente: 0 }, revive: false, structsLost: 0, mind: null }));
-    this.camps = this.map.camps.map(c => ({ ...c, alive: [], next: { small: 60, medium: 75, large: 105 }[c.tier], cleared: -1 }));
+    this.camps = this.map.camps.map(c => ({ ...c, alive: [], next: { swarm: 45, small: 60, medium: 75, large: 105 }[c.tier], cleared: -1 }));
     this.chests = this.map.chests.map((c, i) => ({ ...c, id: i, y: c.y ?? this.map.terrain.height(c.x, c.z), next: 60 }));
     this.pickups = this.map.pickups.map((c, i) => ({ ...c, id: i, y: c.y ?? this.map.terrain.height(c.x, c.z), next: 0 }));
     this.beacons = this.map.beacons.map(b => ({ ...b, y: b.y ?? this.map.terrain.height(b.x, b.z), team: -1, until: 0, prog: 0, cap: -1 }));
@@ -56,8 +56,19 @@ export class Sim {
   expire(u) { if (!u.alive) return; u.alive = false; u.removed = true; this.ev('expire', u); }
   aimVel(x, y, z, tx, ty, tz, s) { const dx = tx - x, dy = ty - y, dz = tz - z, d = Math.hypot(dx, dy, dz) || 1; return { vx: dx / d * s, vy: dy / d * s, vz: dz / d * s }; }
   lobVel(x, y, z, tx, ty, tz, T) { return { vx: (tx - x) / T, vy: (ty - y) / T + 9 * T, vz: (tz - z) / T }; }
-  damageDest(d, v) { if (d.dead) return; d.hp -= v; if (d.hp <= 0) { d.dead = true; d.col.off = true; d.t = this.time + 100; this.ev('destroyed', null, { d }); } else this.ev('desthit', null, { d }); }
-  hitDest(x, y, z, r, v) { for (const d of this.map.destructibles) if (!d.dead && Math.abs(d.x - x) < r + .6 && Math.abs(d.z - z) < r + .6 && Math.abs(d.y - y) < r + 1) this.damageDest(d, v); }
+  damageDest(d, v, src) {
+    if (d.dead) return; const ag = src && (src.kind === 'agent' ? src : src.owner && src.owner.kind === 'agent' ? src.owner : null); if (d.node && !ag) return; // só agentes coletam
+    d.hp -= v; if (d.hp <= 0) { d.dead = true; d.col.off = true; d.t = this.time + (d.node ? NODES[d.node].respawn : 100); this.ev('destroyed', null, { d, by: ag }); if (d.node) this.breakNode(d, ag); } else this.ev('desthit', null, { d, by: ag, v });
+  }
+  // Pontos de coleta: alvo simples para a mira dos bots, prêmio dividido com quem está junto.
+  setupNode(d) { const N = NODES[d.node], k = 1 + this.time / 60 * NODE_GROWTH.hp; d.maxHp = d.hp = N.hp * (N.gold ? k : 1); d.u ||= { kind: 'node', d, x: d.x, y: d.y - d.h / 2, z: d.z, radius: N.radius, height: N.height, vx: 0, vz: 0, team: 2, fx: BASE_FX, targetable: true, get alive() { return !d.dead; }, get hp() { return d.hp; }, get maxHp() { return d.maxHp; } }; }
+  breakNode(d, ag) {
+    const N = NODES[d.node]; if (N.boom) { splash(this, d.x, d.y, d.z, N.boom, N.dmg * (1 + this.time / 60 * .03), { src: ag, type: 'barrel' }, .5); this.ev('explosion', null, { x: d.x, y: d.y, z: d.z, r: N.boom, kind: 'barrel' }); this.noise(ag, 45, 'explosão'); return; }
+    const g = N.gold * (1 + this.time / 60 * NODE_GROWTH.gold); this.gain(ag, g, 'coleta'); ag.rec.nodes = (ag.rec.nodes || 0) + 1; for (const a of this.agents) if (a !== ag && a.alive && a.team === ag.team && dist2(a.x, a.z, d.x, d.z) < 22) this.gain(a, g * N.share, 'coleta');
+    if (N.heal) heal(this, ag, ag.maxHp * N.heal, null); if (N.ammo) ag.ammo = Math.max(ag.ammo, this.magOf(ag)); if (N.buff) { for (const a of this.agents) if (a.alive && a.team === ag.team && dist2(a.x, a.z, d.x, d.z) < 22) { addStatus(this, a, 'dmgUp', N.buff, .08, ag, { id: 'idol' }); addStatus(this, a, 'haste', N.buff, .06, ag, { id: 'idol' }); } this.emit('idol', { a: ag, g, d }); }
+    this.ev('node', ag, { d, g });
+  }
+  hitDest(x, y, z, r, v, src) { for (const d of this.map.destructibles) if (!d.dead && Math.abs(d.x - x) < r + .6 && Math.abs(d.z - z) < r + .6 && Math.abs(d.y - y) < r + 1) this.damageDest(d, v, src); }
 
   // ---------- estruturas ----------
   setupStructs() {
@@ -99,14 +110,16 @@ export class Sim {
     const s = { dmg: 0, rate: 0, ammo: 0, reload: 0, pen: 0, head: 0, crit: 0, hp: 0, armor: 0, spirit: 0, regen: 0, lifesteal: 0, spellsteal: 0, ap: 0, cdr: 0, range: 0, dur: 0, heal: 0, speed: 0, stamina: 0, stamRegen: 0, jump: 0, slowRes: 0 }, G = LEVEL_GROWTH, d = a.def, l = a.level - 1;
     a.pas = {}; for (const id of a.items) { const it = ITEM[id]; for (const k in it.stats) s[k] += it.stats[k]; if (it.pas) a.pas[it.pas] = true; }
     if (d.id === 'atlas') a.pas.casco = true; if (d.id === 'aurora') a.pas.luz = true; if (d.id === 'kai') s.stamRegen += .25;
-    s.ap = (s.ap + l * G.ap) * (a.pas.apmult ? 1.18 : 1); s.cdr = Math.min(.45, s.cdr); s.slowRes = Math.min(.7, s.slowRes); s.dmgMul = 1 + s.dmg + l * G.dmg + a.attr * G.bonusDmg; s.stamina += d.stamina; s.speed += d.speed; s.regen += d.regen * (1 + l * G.regen);
+    s.ap = (s.ap + l * G.ap) * (a.pas.apmult ? 1.18 : 1); s.cdr = Math.min(STACK.cdr, s.cdr); s.slowRes = Math.min(STACK.slowRes, s.slowRes); s.lifesteal = Math.min(STACK.lifesteal, s.lifesteal); s.speed = softCap(s.speed, STACK.speed); s.dmg = softCap(s.dmg, STACK.dmg); s.dmgMul = 1 + s.dmg + l * G.dmg + a.attr * G.bonusDmg; s.stamina += d.stamina; s.speed += d.speed; s.regen += d.regen * (1 + l * G.regen);
     const mh = d.hp * (1 + l * G.hp + a.attr * G.bonusHp) + s.hp, f = a.maxHp ? a.hp / a.maxHp : 1; if (a.stats) a.hp = a.alive ? Math.max(1, a.hp + Math.max(0, mh - a.maxHp)) : a.hp; a.maxHp = mh; a.hp = Math.min(a.hp, mh); if (!Number.isFinite(f)) a.hp = mh; a.armor = d.armor + s.armor + l * .8; a.spirit = d.spirit + s.spirit + l * .65; a.stats = s;
   }
   gain(a, g, why, xp = g) {
     a.gold += g; a.totalGold += g; a.rec.gold += g; this.teams[a.team].gold += g; if (g >= 15) this.ev('gold', a, { g, why });
-    if (a.level < 30 && xp) { a.xp += xp; while (a.level < 30 && a.xp >= XP[a.level + 1]) { a.level++; if (SKILL_LEVELS.includes(a.level)) a.points++; else a.attr++; this.recalcStats(a); this.ev('levelup', a, { l: a.level }); } }
+    if (a.level < 30 && xp) { a.xp += xp * clamp(1 + ((this.meanLv || a.level) - a.level) * CATCHUP.k, CATCHUP.min, CATCHUP.max); while (a.level < 30 && a.xp >= XP[a.level + 1]) { a.level++; if (SKILL_LEVELS.includes(a.level)) a.points++; else a.attr++; this.recalcStats(a); this.ev('levelup', a, { l: a.level }); } }
   }
-  canRank(a, i) { const b = a.abilities[i]; if (a.points <= 0) return false; if (i === 3) return b.rank < 3 && a.level >= ULT_LEVELS[b.rank]; return b.rank < 4 && (b.rank < 3 || a.level >= 9); }
+  canRank(a, i) { const b = a.abilities[i]; if (a.points <= 0) return false; if (i === 3) return b.rank < 3 && a.level >= ULT_LEVELS[b.rank]; return b.rank < 4 && a.level >= RANK_LEVELS[b.rank]; }
+  // Nível exigido pelo próximo grau (0 se já está no máximo).
+  rankLevel(a, i) { const b = a.abilities[i], L = i === 3 ? ULT_LEVELS : RANK_LEVELS; return L[b.rank] || 0; }
   rankUp(a, i) { if (!this.canRank(a, i)) return false; a.points--; a.abilities[i].rank++; this.ev('rankup', a, { i }); return true; }
   canShop(a) { if (!a.alive) return true; const s = this.map.spawns[a.team]; if (dist2(a.x, a.z, s.x, s.z) < 22) return true; for (const m of this.map.merchants) if (dist2(a.x, a.z, m.x, m.z) < 7 && this.time - a.lastAgentHit > 4) return true; return false; }
   buy(a, id) { const it = ITEM[id]; if (!it || !this.canShop(a)) return 'Vá até a loja da base ou a um comerciante'; const c = itemCost(it, a.items), e = canEquip(it, a.items); if (e) return e; if (a.gold < c) return 'Aetherium insuficiente'; a.gold -= c; if (it.from && a.items.includes(it.from)) a.items.splice(a.items.indexOf(it.from), 1); a.items.push(id); this.recalcStats(a); this.ev('buy', a, { id }); a.rec.lastBuy = id; (a.rec.buys ||= []).push({ t: this.time, id }); return null; }
@@ -194,6 +207,7 @@ export class Sim {
     if (u.kind === 'troop') {
       let v = ECON.troop[u.type] * (1 + this.time / 60 * .03), near = []; this.near(u.x, u.z, ECON.troopRadius, a => { if (a.kind === 'agent' && a.alive && a.team !== u.team && dist2(a.x, a.z, u.x, u.z) < ECON.troopRadius) near.push(a); });
       if (ag) { this.gain(ag, v * ECON.lastHitShare, 'tropa'); ag.rec.troops++; if (ag.def.id === 'vera') for (const b of ag.abilities) b.cd = Math.max(0, b.cd - 1); } const sh = v * (ag ? 1 - ECON.lastHitShare : .85) * (1 + .22 * Math.max(0, near.length - 1)) / Math.max(1, near.length); for (const a of near) this.gain(a, sh, '', sh * 1.25);
+      if (u.T.boom && ag && !u.arm) { const T = u.T; this.after(.12, () => { splash(this, u.x, u.y + .6, u.z, T.boom, u.dmg * .8, { src: ag, type: 'barrel' }, .45); this.ev('explosion', null, { x: u.x, y: u.y + .6, z: u.z, r: T.boom, kind: 'cannon' }); }); }
     } else if (u.kind === 'mob') { const c = u.camp, k = ECON.camp[c.tier] * (1 + this.time / 60 * .035) / c.total; if (ag) { this.gain(ag, k * .75, 'fera'); if (c.alive.filter(m => m.alive).length === 0) ag.rec.camps++; this.near(u.x, u.z, 25, a => { if (a.kind === 'agent' && a.alive && a.team === ag.team && a !== ag) this.gain(a, k * .4, ''); }); } }
     else if (u.kind === 'structure') this.killStructure(u, src);
     else if (u.kind === 'boss') { const tm = ag ? ag.team : [...u.hitBy.keys()].map(i => this.agents.find(a => a.id === i)).filter(Boolean)[0]?.team ?? 0; this.bossReward(u, tm, ag); }
@@ -211,7 +225,7 @@ export class Sim {
     const alone = !this.agents.some(a => a.team === u.team && a !== u && a.alive && dist2(a.x, a.z, u.x, u.z) < 35); if (alone) u.rec.soloDeaths++; u.rec.deathLog.push({ t: this.time, x: u.x, z: u.z, by: killer ? killer.def.id : src ? src.kind2 || src.sub || src.type || src.kind : 'ambiente', alone, n: helpers.length + 1, zone: this.map.zoneAt(u.x, u.z).name });
     if (killer) {
       killer.rec.kills++; killer.streak++; killer.dstreak = 0; killer.rec.bestStreak = Math.max(killer.rec.bestStreak, killer.streak); this.teams[killer.team].kills++; let b = v; if (!this.firstBlood) { this.firstBlood = true; b += E.firstBlood; } if (u.bounty && u.bounty.by === killer && this.time < u.bounty.until + .5) b += 80 + killer.level * 4;
-      const lvl = clamp(1 + (u.level - killer.level) * .06, .6, 1.5); this.gain(killer, b * (helpers.length ? .8 : 1), 'eliminação', b * lvl); for (const h of helpers) { h.rec.assists++; this.gain(h, v * E.assist / Math.sqrt(helpers.length), 'assistência', v * .6 / Math.sqrt(helpers.length)); }
+      const lvl = clamp(1 + (u.level - killer.level) * .06, .6, 1.5); this.gain(killer, b * (helpers.length ? .8 : 1), 'eliminação', b * lvl); for (const h of helpers) { h.rec.assists++; this.gain(h, v * E.assist / Math.sqrt(helpers.length), 'assistência', v * .6 / Math.sqrt(helpers.length)); } for (const m of this.agents) if (m.team === killer.team && m !== killer && !helpers.includes(m)) this.gain(m, v * E.killTeam, '', v * E.killTeam);
       if (price > 0) { // Recompensa do cartaz: cresce com emboscada coordenada e é dividida entre os envolvidos
         const P = Math.round(price * (1 + WANTED.ambush * Math.min(3, helpers.length)) / 5) * 5, k = helpers.length ? 1 - WANTED.helperShare : 1; this.gain(killer, P * k, 'procurado', P * k * .5); for (const h of helpers) this.gain(h, P * (1 - k) / helpers.length, 'procurado', P * (1 - k) * .5 / helpers.length); killer.rec.wanted += P * k; this.emit('wanted_claim', { u, killer, helpers, price: P, level: wl });
       }
@@ -224,7 +238,7 @@ export class Sim {
     const mean = this.agents.reduce((s, q) => s + (q === a ? 0 : q.totalGold), 0) / Math.max(1, this.agents.length - 1), lead = this.time > WANTED.leadFrom ? a.totalGold / Math.max(1, mean) - 1 : 0; const L = (arr, v) => arr.filter(x => v >= x).length; a.lead = lead;
     const n = Math.max(L(WANTED.streak, a.streak), L(WANTED.lead, lead)); a.wantedNext = n; return n ? Math.min(WANTED.max, WANTED.min + Math.max(0, a.streak - WANTED.streak[0] + 1) * WANTED.perStreak + Math.max(0, lead - WANTED.lead[0]) * WANTED.leadGold + this.time / 60 * 3) : 0;
   }
-  stepWanted() { for (const a of this.agents) { if (!a.alive) continue; const p = this.wantedPrice(a), n = a.wantedNext; a.price = Math.round(p / 5) * 5; if (n > (a.wanted || 0)) { const first = !a.wanted; a.wanted = n; this.emit('wanted', { u: a, level: n, price: a.price, first, lead: a.streak < WANTED.streak[0] }); } else a.wanted = n; } }
+  stepWanted() { this.meanLv = this.agents.reduce((s, a) => s + a.level, 0) / Math.max(1, this.agents.length); for (const a of this.agents) { if (!a.alive) continue; const p = this.wantedPrice(a), n = a.wantedNext; a.price = Math.round(p / 5) * 5; if (n > (a.wanted || 0)) { const first = !a.wanted; a.wanted = n; this.emit('wanted', { u: a, level: n, price: a.price, first, lead: a.streak < WANTED.streak[0] }); } else a.wanted = n; } }
   multi(k) { k.mk = this.time - (k.mkT || -99) < 9 ? (k.mk || 1) + 1 : 1; k.mkT = this.time; return k.mk; }
   killStructure(u, src) {
     u.col.off = true; const tm = 1 - u.team, g = ECON.structure[u.kind2]; this.teams[u.team].structsLost++; for (const a of this.agents) if (a.team === tm) { const n = dist2(a.x, a.z, u.x, u.z) < 45; this.gain(a, g * (n ? 1 : .5), n ? 'estrutura' : ''); if (n) { a.rec.objectives++; a.rec.structKills++; } }
@@ -270,7 +284,7 @@ export class Sim {
     }
     for (let i = this.zones.length - 1; i >= 0; i--) { const z = this.zones[i]; if (z.follow) { if (!z.follow.alive) z.until = t; else { z.x = z.follow.x; z.y = z.follow.y; z.z = z.follow.z; } } if (z.move) z.move(z, clamp((t - z.t0) / z.dur, 0, 1)); z.acc += dt; if (z.acc >= .25) { z.acc -= .25; if (z.tick) z.tick(z); } if (t >= z.until) { this.zones.splice(i, 1); if (z.end) z.end(z); this.ev('zoneend', null, { z }); } }
     stepProjectiles(this, dt); if (this.hazards.length) this.hazards = this.hazards.filter(h => h.until > t); if (this.sticky.length) this.sticky = this.sticky.filter(h => h.until > t);
-    if (this.tickN % 30 === 0) { for (const d of this.map.destructibles) if (d.dead && t > d.t && !this.agents.some(a => a.alive && dist2(a.x, a.z, d.x, d.z) < 4)) { d.dead = false; d.hp = d.maxHp; d.col.off = false; this.ev('restored', null, { d }); } }
+    if (this.tickN % 30 === 0) { for (const d of this.map.destructibles) if (d.dead && t > d.t && !this.agents.some(a => a.alive && dist2(a.x, a.z, d.x, d.z) < 4)) { d.dead = false; d.hp = d.maxHp; d.col.off = false; if (d.node) this.setupNode(d); this.ev('restored', null, { d }); } }
     if (this.units.some(u => u.removed)) this.units = this.units.filter(u => !u.removed);
   }
 }

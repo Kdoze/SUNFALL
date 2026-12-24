@@ -3,6 +3,7 @@
 import { RNG, clamp, noise2, fbm, dist2, Path } from '../core/math.js';
 import { Terrain, LANES, buildLanePaths, buildRailPath, RAIL_X, HALF, WATER_Y, MESAS, RAMPS } from './terrain.js';
 import { Colliders } from './collision.js';
+import { enrich } from './decor.js';
 
 const PI = Math.PI, FH = 4.2;
 
@@ -47,7 +48,7 @@ class Builder {
   solid(t, x, y, z, yaw, s, shape, opt = {}) {
     const pr = this.prop(t, x, y, z, yaw, s, opt), oy = this.o.y + y, p = this.w(x, z, yaw);
     const c = shape.r ? this.col.cyl(p.x, p.z, shape.r, oy, oy + shape.h, { mat: shape.mat || 'wood' }) : this.col.box(p.x, p.z, shape.hx, shape.hz, oy, oy + shape.h, p.yaw, { mat: shape.mat || 'wood' });
-    if (opt.hp) { const d = { col: c, prop: pr, hp: opt.hp, maxHp: opt.hp, x: p.x, y: oy + shape.h / 2, z: p.z, dead: false, t: 0 }; c.dest = d; pr.dest = d; this.map.destructibles.push(d); }
+    if (opt.hp) { const d = { col: c, prop: pr, hp: opt.hp, maxHp: opt.hp, x: p.x, y: oy + shape.h / 2, z: p.z, h: shape.h, node: opt.node, dead: false, t: 0 }; c.dest = d; pr.dest = d; this.map.destructibles.push(d); }
     return pr;
   }
   // Parede ao longo do eixo X local em z fixo, com aberturas [centro, largura, base, topo].
@@ -135,7 +136,7 @@ export function buildMap() {
     station: { x: 0, z: 0, hx: 20, hz: 9.5 },
   };
   const B = new Builder(col, map), H = (x, z) => terrain.height(x, z);
-  town(B, map, H); canyon(B, map, H); jungles(B, map, H); swamp(B, map, H); bases(B, map, H); structures(map, H);
+  town(B, map, H); canyon(B, map, H); jungles(B, map, H); swamp(B, map, H); bases(B, map, H); structures(map, H); harvest(B, map, H); enrich(B, map, H);
   // Transporte aéreo: cabo elevado ao longo de cada rota.
   map.skyrails = {};
   for (const l of LANES) {
@@ -220,7 +221,7 @@ function town(B, map, H) {
     for (const [cx, cz] of [[74, 11.9], [166, -11.9]]) B.solid('hay', cx, 0, cz, .3, 1, { hx: .9, hz: .6, h: 1.1 }, { hp: 140 });
     for (const x of [30, 58, 86, 108, 128, 160, 182]) for (const s of [-1, 1]) B.prop('lamppost', x, 0, s * 10.4, s > 0 ? PI : 0, 1, { light: true });
     for (const x of [44, 105, 165]) for (const s of [-1, 1]) B.prop('banner', x, 7.5, s * 13.4, s > 0 ? PI : 0, 1, { side });
-    for (const x of [62, 145]) B.prop('stringflags', x, 7.6, 0, 0, 1, { len: 24 });
+    for (const x of [62, 145]) { B.prop('stringflags', x, 7.6, 0, 0, 1, { len: 25 }); for (const q of [-1, 1]) B.box(x, q * 12.5, .11, .11, 0, 7.6, 'wood', { hidden: true }); }
     map.pickups.push(...both(62, -46, side), ...both(62, 46, side));
     map.merchants.push(...both(154, -48, side), ...both(154, 48, side));
     map.chests.push(...both(36, -30, side, -5.2), ...both(106, -52, side), ...both(98, 21, side, FH + .06));
@@ -295,7 +296,7 @@ function jungles(B, map, H) {
     for (const [x, z, s] of [[116, 124, 1.5], [190, 74, 1.5], [146, 124, 1.4], [222, 78, 1.6], [58, 92, 1.3], [232, 132, 1.7]]) B.solid('rock', x, y(x, z) - .3, z, x, s, { r: 1.25 * s, h: 2 * s, mat: 'rock' });
     for (const [x, z] of [[104, 70], [160, 70], [128, 136], [180, 142], [92, 78], [214, 134], [48, 74]]) B.solid('palm', x, y(x, z) - .1, z, x, r.range(.9, 1.2), { r: .32, h: 5 });
     // Acampamentos espelhados
-    const camps = [['small', 96, -86], ['medium', 130, -92], ['small', 178, -84], ['large', 206, -122], ['medium', 84, -138], ['small', 96, 84], ['medium', 132, 122], ['small', 176, 84], ['large', 210, 118], ['medium', 74, 118]];
+    const camps = [['small', 96, -86], ['medium', 130, -92], ['small', 178, -84], ['large', 206, -122], ['medium', 84, -138], ['small', 96, 84], ['medium', 132, 122], ['small', 176, 84], ['large', 210, 118], ['medium', 74, 118], ['swarm', 71, -104], ['swarm', 152, -118], ['swarm', 116, 81], ['swarm', 156, 134], ['swarm', 48, -227], ['swarm', 120, 223]];
     for (const [tier, x, z] of camps) map.camps.push({ tier, x: m * x, z, side: m > 0 ? 1 : 0, id: map.camps.length });
     map.chests.push(...both(152, -134, side), ...both(196, -102, side), ...both(222, -72, side), ...both(48, 134, side), ...both(196, 136, side), ...both(226, 92, side));
     map.pickups.push(...both(48, -120, side), ...both(150, -58, side), ...both(118, 60, side), ...both(48, 108, side));
@@ -369,6 +370,18 @@ function structures(map, H) {
   }
   for (const s of map.structures) if (s.kind !== 'core') { const r = { sentinel: 1.5, guardian: 2, bastion: 2.6, generator: 2 }[s.kind]; s.col = map.col.cyl(s.x, s.z, r, s.y - 1, s.y + { sentinel: 7, guardian: 5.5, bastion: 8, generator: 5 }[s.kind], { mat: 'metal' }); }
   else s.col = map.col.cyl(s.x, s.z, 3, s.y - 1, s.y + 4.5, { mat: 'metal' });
+}
+
+// Pontos de coleta: veios na mata, caixotes ao lado das rotas, ídolos disputados e barris de pólvora perto das brigas.
+const HARVEST = {
+  vein: [[60, -92], [154, -72], [198, -96], [114, -118], [226, -58], [62, 100], [152, 92], [199, 127], [110, 134], [228, 66], [119, -242], [10, -225], [84, 230], [172, 226], [26, 212]],
+  cache: [[62, -36], [98, 36], [142, -34], [162, 36], [72, -213], [156, -215], [56, 212], [146, 210], [118, -74], [140, 66]],
+  idol: [[64, -72], [66, 70]],
+  powder: [[132, -214], [62, -197], [106, -8], [164, 10.2], [130, 190], [74, 192]],
+};
+function harvest(B, map, H) {
+  const S = { vein: ['veio', .95, 1.7, 'crystal'], cache: ['suprimento', .62, 1.15, 'wood'], idol: ['idolo', 1.1, 3.1, 'stone'], powder: ['polvora', .5, 1.15, 'wood'] };
+  B.mirror(side => { const m = side ? 1 : -1; for (const k in HARVEST) for (const [x, z] of HARVEST[k]) { const [t, r, h, mat] = S[k]; B.solid(t, x, H(m * x, z) - .08, z, (x * 7 + z * 3) % 6, 1, { r, h, mat }, { hp: 100, node: k, light: k === 'vein' || k === 'idol' }); } });
 }
 
 function scatter(B, map, H) {

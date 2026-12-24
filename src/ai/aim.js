@@ -3,7 +3,7 @@
 import { clamp, angleDiff, wrapAngle, yawTo, DEG } from '../core/math.js';
 
 export class Aim {
-  constructor(bot) { this.b = bot; const a = bot.a; this.yaw = a.yaw; this.pitch = 0; this.vy = 0; this.vp = 0; this.ny = 0; this.np = 0; this.biasY = 0; this.biasP = 0; this.err = 9; this.acq = 0; this.tgt = null; this.lag = .12; this.wY = 0; this.wP = 0; this.headBias = bot.rng.range(.1, .7); this.ch = 0; }
+  constructor(bot) { this.b = bot; const a = bot.a; this.yaw = a.yaw; this.pitch = 0; this.vy = 0; this.vp = 0; this.ny = 0; this.np = 0; this.biasY = 0; this.biasP = 0; this.err = 9; this.acq = 0; this.tgt = null; this.lag = .12; this.wY = 0; this.wP = 0; this.headBias = bot.rng.next(); this.ch = 0; }
   // Posição percebida: amostra do histórico do alvo com atraso de reação + extrapolação da velocidade percebida.
   perceived(u) {
     const b = this.b, sim = b.sim, H = u.hist, D = b.diff; if (!H || H.length < 3) return { x: u.x, y: u.y, z: u.z, vx: u.vx || 0, vz: u.vz || 0 };
@@ -15,7 +15,7 @@ export class Aim {
     let d = Math.hypot(tx - ox, ty - oy, tz - oz); if (speed) { for (let i = 0; i < 2; i++) { const T = d / speed * (b.diff.lead * .8 + b.p.predict * .25); tx = p.x + p.vx * T; tz = p.z + p.vz * T; d = Math.hypot(tx - ox, ty - oy, tz - oz); } if (grav) ty += grav * .5 * (d / speed) ** 2; }
     return { yaw: yawTo(tx - ox, tz - oz), pitch: Math.atan2(ty - oy, Math.hypot(tx - ox, tz - oz)), d };
   }
-  setTarget(u) { if (u !== this.tgt) { this.tgt = u; const r = this.b.diff.react; this.lag = this.b.rng.range(r[0], r[1]) * .42 * (1.18 - this.b.p.reflex * .36); this.acq = 0; this.biasY = this.b.rng.gauss(0, 2.2) * DEG * (1 + this.b.diff.flick); this.biasP = this.b.rng.gauss(0, 1.3) * DEG; } }
+  setTarget(u) { if (u !== this.tgt) { this.tgt = u; const r = this.b.diff.react; this.lag = this.b.rng.range(r[0], r[1]) * .42 * (1.18 - this.b.p.reflex * .36); this.acq = 0; this.headBias = this.b.rng.next(); this.biasY = this.b.rng.gauss(0, 2.2) * DEG * (1 + this.b.diff.flick); this.biasP = this.b.rng.gauss(0, 1.3) * DEG; } }
   // Move a mira para (yaw, pitch) desejados. `combat` ativa ruído de rastreamento.
   update(dt, wy, wp, combat, dist = 20, tv = 0) {
     const b = this.b, a = b.a, D = b.diff, pr = b.p.prec; let ty = wy, tp = wp;

@@ -1,7 +1,7 @@
 // 52 equipamentos em quatro categorias. Limites: 12 espaços, no máximo 4 por categoria e 3 itens ativos.
 export const CATS = { arma: { name: 'Armamento', color: '#d9803a' }, vida: { name: 'Vitalidade', color: '#6fae5a' }, energia: { name: 'Energia', color: '#a678e0' }, mov: { name: 'Mobilidade', color: '#58b5b8' } };
 export const SLOTS = 12, PER_CAT = 4, MAX_ACTIVE = 3;
-const T = [0, 500, 1250, 2800, 5200];
+const T = [0, 500, 1300, 3000, 5700];
 const I = (id, cat, tier, name, stats, desc, o = {}) => ({ id, cat, tier, name, stats, desc, cost: T[tier], ...o });
 export const ITEMS = [
   // ARMAMENTO
