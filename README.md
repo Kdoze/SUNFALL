@@ -6,7 +6,7 @@ Roda no navegador do computador, sem instalação, sem conta e sem servidor. O p
 
 ## Jogar
 
-**No GitHub Pages:** em *Settings → Pages*, escolha *Deploy from a branch*, ramo `main`, pasta `/ (root)`. O endereço fica no formato `https://<usuario>.github.io/SUNFALL/`.
+**No navegador:** <https://kdoze.github.io/SUNFALL/>. O GitHub Pages publica o ramo `main` a cada envio, sem etapa de compilação. Em uma cópia do repositório, ative em *Settings → Pages*, *Deploy from a branch*, ramo `main`, pasta `/ (root)`.
 
 **No seu computador:** o jogo usa módulos JavaScript, que o navegador não carrega por `file://`. Com o Node instalado:
 
