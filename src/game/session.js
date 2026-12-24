@@ -2,10 +2,10 @@
 import { Sim } from '../sim/match.js';
 import { createBrain, createMind, buildRoster } from '../ai/index.js';
 import { Player } from './player.js';
-import { clamp, clamp01, dist2, yawTo } from '../core/math.js';
+import { clamp, clamp01, dist2, yawTo, RNG } from '../core/math.js';
 import { AGENT } from '../data/agents.js';
 import { DUOS } from '../data/chat.js';
-import { itemCost, ITEM } from '../data/items.js';
+import { itemCost, ITEM, BUILDS } from '../data/items.js';
 import { chooseNext } from '../ai/shopping.js';
 const DT = 1 / 60;
 
@@ -46,7 +46,8 @@ export class Session {
   onHit(e) { if (e.u === this.me && !e.d.dot) { this.player.hurt(e.d.src, e.d.v || 0); this.eng.post.hurt = Math.min(1, this.eng.post.hurt + (e.d.v || 0) / this.me.maxHp * 2.4); } }
   autoLevel() { const a = this.me, O = [3, 0, 2, 1]; for (const i of O) if (this.sim.canRank(a, i) && (i === 3 || a.abilities[i].rank <= Math.min(...[0, 1, 2].map(j => a.abilities[j].rank)) + 1)) { this.sim.rankUp(a, i); return; } for (const i of [0, 1, 2]) if (this.sim.canRank(a, i)) { this.sim.rankUp(a, i); return; } }
   // Sugestão de compra: mesma lógica usada pelos bots
-  suggest() { try { const id = chooseNext({ a: this.me, sim: this.sim, p: { aggr: .5, map: .5, farm: .5 }, rng: this.sim.rng, diff: { tactics: .8 }, mind: this.sim.teams[this.team].mind }); return typeof id === 'string' ? id : id && id.id; } catch { return null; } }
+  suggest() { try { const id = chooseNext({ a: this.me, sim: this.sim, p: { aggr: .5, map: .5, farm: .5, patience: .5 }, rng: this.sugR ||= new RNG(this.seed ^ 77), itemNoise: this.sugN ||= {}, diff: { tactics: .8, shop: 1 }, mind: this.sim.teams[this.team].mind }); return typeof id === 'string' ? id : id && id.id; } catch { return null; } }
+  buildOf(a) { return BUILDS[a.def.role] || BUILDS.duelista; }
   autoBuy() { const L = (this.store.profile.loadout[this.me.def.id] || []).filter(id => ITEM[id] && !this.me.items.includes(id) && !this.me.items.some(o => ITEM[o].from === id)); const id = L[0]; if (id && this.me.gold >= itemCost(ITEM[id], this.me.items)) this.sim.buy(this.me, id); }
   summary() {
     const s = this.sim, me = this.me, win = s.winner === this.team, pick = a => { const r = a.rec, tk = Math.max(1, s.teams[a.team].kills); return { agent: a.def.id, name: a.name, human: a === me, team: a.team, k: r.kills, d: r.deaths, a: r.assists, dmg: Math.round(r.dmg), taken: Math.round(r.taken), heal: Math.round(r.heal), self: Math.round(r.selfHeal), str: Math.round(r.structDmg), strK: r.structKills, obj: r.objectives, gold: Math.round(a.totalGold), lvl: a.level, acc: r.shots ? Math.min(1, r.hits / r.shots) : 0, head: r.hits ? r.heads / r.hits : 0, part: (r.kills + r.assists) / tk, casts: r.casts, castHits: r.castHits, items: a.items.slice(), wanted: Math.round(r.wanted), troops: r.troops, camps: r.camps, chests: r.chests, streak: r.bestStreak, solo: r.soloDeaths, ints: r.interrupts, revives: r.revives, absorbed: Math.round(r.absorbed || 0), deaths: a === me ? r.deathLog.slice(-20) : undefined, goldLog: undefined }; };

@@ -118,7 +118,7 @@ export function damage(sim, u, v, o = {}) {
     u.lastHurtBy = src;
     if (isAg && u.kind === 'agent') {
       u.hitBy.set(src.id, sim.time); u.lastAgentHit = src.lastAgentHit = sim.time; src.rec.dmg += raw; u.rec.taken += raw; (u.rec.takenFrom ||= {})[src.id] = (u.rec.takenFrom[src.id] || 0) + raw;
-      const d = Math.hypot(src.x - u.x, src.z - u.z); u.dmgProfile.push({ t: sim.time, v: raw, far: d > 26, sp: o.type === 'ability', id: src.id }); if (u.dmgProfile.length > 60) u.dmgProfile.shift();
+      const d = Math.hypot(src.x - u.x, src.z - u.z); u.dmgProfile.push({ t: sim.time, v: raw, far: d > 26, sp: o.dt === 'aet', id: src.id }); if (u.dmgProfile.length > 60) u.dmgProfile.shift();
       if (u.pas.casco) addStatus(sim, u, 'armor', 5, 5, u, { id: 'casco', stack: true, max: 40 });
       if (src.def.id === 'crow') addStatus(sim, u, 'reveal', 2.5, 1, src, { id: 'crowp' });
       if (u.pas.thorns && o.type === 'weapon' && !o.refl) damage(sim, src, raw * .18, { src: u, type: 'true', refl: true });

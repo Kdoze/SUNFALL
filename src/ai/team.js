@@ -105,4 +105,4 @@ export class TeamMind {
     else if (type === 'end') { this.say(R(), d.team === me ? 'gg' : 'lose', {}, .5, { force: true }); } else if (type === 'boss_dead') { this.boss[d.boss] = 0; }
   }
 }
-export { LANE_SHORT };
+export { LANE_SHORT, IW, IC };

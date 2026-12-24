@@ -34,7 +34,7 @@ export class Player {
   cancelHold() { if (this.hold >= 0) { this.hold = -1; return true; } return false; }
   // Olhar: por quadro, sem atraso
   look(dt) {
-    const I = this.s.input, a = this.a, st = this.st; const z = this.aimK || 0, sens = .0021 * st.sens * lerp(1, st.sensAim * (this.fov / st.fov), z); const dx = I.mx * sens, dy = I.my * sens * (st.invertY ? -1 : 1); I.mx = I.my = 0; if (!this.s.live || this.auto) return; this.yaw = wrapAngle(this.yaw - dx); this.pitch = clamp(this.pitch - dy, -1.45, 1.4); if (dy > 0) this.rec = Math.max(0, this.rec - dy); if (Math.abs(dx) > 0) this.recY *= .9;
+    const I = this.s.input, a = this.a, st = this.st; const z = this.aimK || 0, sens = .0021 * st.sens * lerp(1, st.sensAim * (this.fov / st.fov), z); if (this.s.hud && this.s.hud.look(I.mx, I.my)) { I.mx = I.my = 0; return; } const dx = I.mx * sens, dy = I.my * sens * (st.invertY ? -1 : 1); I.mx = I.my = 0; if (!this.s.live || (this.auto && !this.free)) { if (this.auto && !this.free) { this.yaw = a.yaw; this.pitch = a.pitch; } return; } if (this.free) { this.yaw = wrapAngle(this.yaw - dx); this.pitch = clamp(this.pitch - dy, -1.45, 1.4); return; } this.yaw = wrapAngle(this.yaw - dx); this.pitch = clamp(this.pitch - dy, -1.45, 1.4); if (dy > 0) this.rec = Math.max(0, this.rec - dy); if (Math.abs(dx) > 0) this.recY *= .9;
     // Recuo: sobe com o disparo e volta quando o jogador para de atirar
     const kp = a.kickP, ky = a.kickY; a.kickP = a.kickY = 0; this.pitch = Math.min(1.4, this.pitch + kp); this.yaw = wrapAngle(this.yaw + ky); this.rec += kp; this.recY += ky; if (this.s.sim.time - a.lastShot > .13) { const k = 1 - Math.exp(-7 * dt), r = this.rec * k, y = this.recY * k; this.pitch -= r; this.rec -= r; this.yaw = wrapAngle(this.yaw - y); this.recY -= y; }
   }
@@ -44,7 +44,7 @@ export class Player {
   }
   // Comandos do passo fixo de simulação
   apply() {
-    const a = this.a, I = this.s.input, inp = a.input, sim = this.s.sim, t = sim.time, live = this.s.live && I.enabled && !this.s.ui; if (this.auto) return; const dn = k => live && I.down.has(k); a.shoulder = this.sh; if (a.mecha) a.shoulder = 1;
+    const a = this.a, I = this.s.input, inp = a.input, sim = this.s.sim, t = sim.time, live = this.s.live && I.enabled && !this.s.paused; if (this.auto) return; const dn = k => live && I.down.has(k); a.shoulder = this.sh; if (a.mecha) a.shoulder = 1;
     let f = (dn('fwd') ? 1 : 0) - (dn('back') ? 1 : 0), r = (dn('right') ? 1 : 0) - (dn('left') ? 1 : 0); const l = Math.hypot(f, r) || 1; f /= l; r /= l; inp.mx = fwdX(this.yaw) * f + rightX(this.yaw) * r; inp.mz = fwdZ(this.yaw) * f + rightZ(this.yaw) * r; inp.fire = live && I.lmb && this.hold < 0; inp.aim = live && (this.st.holdAim ? I.rmb : this.aimTog); inp.jumpHold = dn('jump'); inp.mantle = dn('jump') || dn('fwd'); inp.crouch = dn('crouch') || dn('crouch2');
     for (const k of EDGE) if (this.buf[k] !== undefined) { if (live && t - this.buf[k] < .16) { inp[k] = true; if (k !== 'dash' || a.stam >= 1 || a.warp > t) delete this.buf[k]; } else delete this.buf[k]; }
     // Direção do tiro converge para o ponto sob a mira

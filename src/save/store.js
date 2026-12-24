@@ -16,7 +16,7 @@ let S = null, tm = 0;
 export function load() { if (S) return S; let s = {}; try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { s = {}; } S = merge(DEF, s); if (!S.profile.since) S.profile.since = Date.now(); return S; }
 export function save(now) { clearTimeout(tm); const f = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* armazenamento cheio ou bloqueado: segue sem salvar */ } }; if (now) f(); else tm = setTimeout(f, 250); }
 export function resetAll() { S = null; try { localStorage.removeItem(KEY); } catch { /* sem armazenamento */ } return load(); }
-export const resetSettings = () => { S.settings = clone(DEF.settings); S.binds = clone(DEF_BINDS); save(); };
+export const resetSettings = () => { Object.assign(S.settings, clone(DEF.settings)); Object.assign(S.binds, clone(DEF_BINDS)); save(); };
 
 // ---------- Patentes ----------
 export const RANKS = [['Cinzas', '#8d8680'], ['Cobre', '#c47a4a'], ['Ferro', '#8f9aa3'], ['Prata', '#c9d2da'], ['Ouro', '#f0b84a'], ['Platina', '#7fd0c4'], ['Diamante', '#86b4f5'], ['Mestre', '#c98af0'], ['Lendário', '#ff7a4a'], ['Eclipse', '#b45cff']];
