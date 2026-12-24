@@ -1,7 +1,7 @@
-// Execução das habilidades dos 16 agentes. Cada função recebe (sim, agente, habilidade, mira) e devolve false se não puder conjurar.
+// Execução das habilidades dos 17 agentes. Cada função recebe (sim, agente, habilidade, mira) e devolve false se não puder conjurar.
 import { clamp, dirFrom, DEG, yawTo, fwdX, fwdZ } from '../core/math.js';
 import { AGENT, abVal } from '../data/agents.js';
-import { addStatus, addShield, heal, damage, splash, knock, cleanse, clearStatus, firstUnit, Unit, shotOrigin } from './combat.js';
+import { addStatus, addShield, heal, damage, splash, knock, shove, cleanse, clearStatus, firstUnit, Unit, shotOrigin } from './combat.js';
 
 export const val = (a, ab, k) => abVal(ab.def[k], ab.rank);
 export const dmgOf = (a, ab, k = 'dmg') => val(a, ab, k) + (ab.def.ap || 0) * a.stats.ap;
@@ -41,7 +41,7 @@ export const CAST = {
     for (let b = 0; b <= ab.def.bounces; b++) {
       const w = sim.map.col.raycast(x, y, z, dx, dy, dz, left, RAY, a.team), n = { x: RAY.nx, y: RAY.ny, z: RAY.nz }, hitW = w < left; if (RAY.col && RAY.col.dest) sim.damageDest(RAY.col.dest, v); if (RAY.col && RAY.col.hpShield) RAY.col.hpShield(v, a);
       firstUnit(sim, x, y, z, dx, dy, dz, w, u => u.team !== a.team && !done.has(u.id), .12, HIT); const t = HIT.t; x += dx * t; y += dy * t; z += dz * t; pts.push({ x, y, z }); left -= t;
-      if (HIT.u) { done.add(HIT.u.id); damage(sim, HIT.u, v, { src: a, type: 'ability', ab: ab.def.id, x, y, z }); sim.abilityHit(a, ab, HIT.u); } else if (!hitW) break; else { x += n.x * .06; y += n.y * .06; z += n.z * .06; }
+      if (HIT.u) { done.add(HIT.u.id); damage(sim, HIT.u, v, { src: a, type: 'ability', ab: ab.def.id, x, y, z, ray: true }); if (!damage.blocked) sim.abilityHit(a, ab, HIT.u); } else if (!hitW) break; else { x += n.x * .06; y += n.y * .06; z += n.z * .06; }
       v *= 1.15; let nt = null, nd = 18; for (const u of sim.units) if (u.alive && u.team !== a.team && u.targetable && !done.has(u.id) && (u.kind === 'agent' || u.kind === 'troop' || u.kind === 'mob' || u.sub === 'decoy')) { const d = Math.hypot(u.x - x, u.y + 1 - y, u.z - z); if (d < nd && d > .4 && sim.map.col.los(x, y, z, u.x, u.y + 1.1, u.z, a.team)) { nd = d - (u.kind === 'agent' ? 6 : 0); nt = u; } }
       if (nt) { const l = Math.hypot(nt.x - x, nt.y + 1.1 - y, nt.z - z); dx = (nt.x - x) / l; dy = (nt.y + 1.1 - y) / l; dz = (nt.z - z) / l; } else if (HIT.u) break; else { const d = dx * n.x + dy * n.y + dz * n.z; dx -= 2 * d * n.x; dy -= 2 * d * n.y; dz -= 2 * d * n.z; }
       if (left < 2) break;
@@ -82,7 +82,7 @@ export const CAST = {
   grapple(sim, a, ab, aim) { const R = rangeOf(a, ab), t = sim.map.col.raycast(aim.x, aim.y, aim.z, aim.dx, aim.dy, aim.dz, R, RAY, a.team); if (t >= R - .1) return false; const px = aim.x + aim.dx * t + RAY.nx * .7, py = aim.y + aim.dy * t + (RAY.ny > .5 ? .2 : .9), pz = aim.z + aim.dz * t + RAY.nz * .7, dx = px - a.x, dy = py - a.y, dz = pz - a.z, d = Math.hypot(dx, dy, dz), s = 27; a.force = { vx: dx / d * s, vy: dy / d * s + 1.5, vz: dz / d * s, t: d / s, keep: .45 }; a.grounded = false; a.dbl = true; a.specialAir = sim.time; a.grapT = { x: px, y: py, z: pz, until: sim.time + d / s }; sim.ev('grapple', a, { x: px, y: py, z: pz }); },
   piercer(sim, a, ab) { sim.channel(a, 'piercer', ab.def.windup, () => {
     const aim = makeAim(a), R = ab.def.range, w = sim.map.col.raycast(aim.x, aim.y, aim.z, aim.dx, aim.dy, aim.dz, R, RAY, a.team), done = new Set(); let v = dmgOf(a, ab); a.kickP += 4 * DEG;
-    for (let k = 0; k < 8; k++) { firstUnit(sim, aim.x, aim.y, aim.z, aim.dx, aim.dy, aim.dz, w, u => u.team !== a.team && !done.has(u.id), .18, HIT); if (!HIT.u) break; done.add(HIT.u.id); damage(sim, HIT.u, v * (HIT.head ? 1.35 : 1), { src: a, type: 'ability', ab: 'piercer', crit: HIT.head, x: aim.x + aim.dx * HIT.t, y: aim.y + aim.dy * HIT.t, z: aim.z + aim.dz * HIT.t }); sim.abilityHit(a, ab, HIT.u); v *= .85; }
+    for (let k = 0; k < 8; k++) { firstUnit(sim, aim.x, aim.y, aim.z, aim.dx, aim.dy, aim.dz, w, u => u.team !== a.team && !done.has(u.id), .18, HIT); if (!HIT.u) break; done.add(HIT.u.id); damage(sim, HIT.u, v * (HIT.head ? 1.35 : 1), { src: a, type: 'ability', ab: 'piercer', ray: true, crit: HIT.head, x: aim.x + aim.dx * HIT.t, y: aim.y + aim.dy * HIT.t, z: aim.z + aim.dz * HIT.t }); sim.abilityHit(a, ab, HIT.u); v *= .85; }
     sim.ev('beam', a, { x: aim.x, y: aim.y, z: aim.z, tx: aim.x + aim.dx * w, ty: aim.y + aim.dy * w, tz: aim.z + aim.dz * w, kind: 'piercer' }); sim.noise(a, 110, 'tiro'); a.act = { k: 'fire', t: sim.time, n: 99 };
   }, null, null, { move: .35, aim: true }); },
   // ---- BRUTUS ----
@@ -103,7 +103,7 @@ export const CAST = {
   // ---- AURORA ----
   aegis(sim, a, ab, aim) { const u = aimUnit(sim, a, aim, rangeOf(a, ab), true, 11) || a; addShield(sim, u, dmgOf(a, ab, 'shield') * (1 + a.stats.heal), durOf(a, ab), a, 'aegis'); sim.abilityHit(a, ab, u); sim.ev('buff', u, { kind: 'aegis' }); },
   purify(sim, a, ab) { const r = ab.def.r; sim.ev('nova', a, { r, kind: 'gold' }); alliesIn(sim, a.x, a.y, a.z, r, a.team, u => { cleanse(sim, u); heal(sim, u, dmgOf(a, ab, 'heal'), a); if (u !== a) sim.abilityHit(a, ab, u); }); enemiesIn(sim, a.x, a.y, a.z, r, a.team, u => { damage(sim, u, dmgOf(a, ab), { src: a, type: 'ability', ab: 'purify' }); sim.abilityHit(a, ab, u); }); },
-  lance(sim, a, ab, aim) { const R = rangeOf(a, ab), w = sim.map.col.raycast(aim.x, aim.y, aim.z, aim.dx, aim.dy, aim.dz, R, RAY, a.team), done = new Set(); for (let k = 0; k < 7; k++) { firstUnit(sim, aim.x, aim.y, aim.z, aim.dx, aim.dy, aim.dz, w, u => u.team !== a.team && !done.has(u.id), .35, HIT); if (!HIT.u) break; const u = HIT.u; done.add(u.id); damage(sim, u, dmgOf(a, ab), { src: a, type: 'ability', ab: 'lance' }); addStatus(sim, u, 'blind', ab.def.blind, .8, a); sim.abilityHit(a, ab, u); } sim.ev('beam', a, { x: aim.x, y: aim.y, z: aim.z, tx: aim.x + aim.dx * w, ty: aim.y + aim.dy * w, tz: aim.z + aim.dz * w, kind: 'lance' }); },
+  lance(sim, a, ab, aim) { const R = rangeOf(a, ab), w = sim.map.col.raycast(aim.x, aim.y, aim.z, aim.dx, aim.dy, aim.dz, R, RAY, a.team), done = new Set(); for (let k = 0; k < 7; k++) { firstUnit(sim, aim.x, aim.y, aim.z, aim.dx, aim.dy, aim.dz, w, u => u.team !== a.team && !done.has(u.id), .35, HIT); if (!HIT.u) break; const u = HIT.u; done.add(u.id); damage(sim, u, dmgOf(a, ab), { src: a, type: 'ability', ab: 'lance', ray: true }); if (damage.blocked) continue; addStatus(sim, u, 'blind', ab.def.blind, .8, a); sim.abilityHit(a, ab, u); } sim.ev('beam', a, { x: aim.x, y: aim.y, z: aim.z, tx: aim.x + aim.dx * w, ty: aim.y + aim.dy * w, tz: aim.z + aim.dz * w, kind: 'lance' }); },
   goldeclipse(sim, a, ab) { alliesIn(sim, a.x, a.y, a.z, ab.def.r, a.team, u => addShield(sim, u, dmgOf(a, ab, 'shield'), durOf(a, ab) + 1, a, 'gold')); sim.zone({ kind: 'goldeclipse', x: a.x, y: a.y, z: a.z, r: ab.def.r, team: a.team, src: a, dur: durOf(a, ab), follow: a, good: true, tick: z => alliesIn(sim, z.x, z.y, z.z, z.r, a.team, u => { addStatus(sim, u, 'resist', .5, ab.def.resist, a, { id: 'gold' }); (z.seen ||= new Set()).has(u.id) || (z.seen.add(u.id), sim.abilityHit(a, ab, u)); }) }); },
   // ---- CROW ----
   scoutcrow(sim, a, ab, aim) { const R = rangeOf(a, ab); proj(sim, a, aim, 26, { kind: 'crow', nohit: true, r: .3, life: R / 26, step: (p, dt) => { p.at = (p.at || 0) - dt; const g = sim.map.terrain.height(p.x, p.z) + 3.5; if (p.y < g) p.vy += 30 * dt; else p.vy *= 1 - dt * 2; if (p.at <= 0) { p.at = .3; enemiesIn(sim, p.x, p.y - 2, p.z, ab.def.r, a.team, u => { if (u.kind === 'agent' && sim.map.col.los(p.x, p.y, p.z, u.x, u.y + 1.4, u.z, a.team)) { addStatus(sim, u, 'reveal', 3, 1, a, { id: 'crow' }); sim.abilityHit(a, ab, u); } }); } } }); },
@@ -160,6 +160,41 @@ function turretThink(s, dt) {
 }
 
 // ---------- Itens ativos ----------
+Object.assign(CAST, {
+  // ---- KDOZE ----
+  singularity(sim, a, ab, aim) {
+    const d = ab.def, p = aimPoint(sim, a, aim, rangeOf(a, ab)), dmg = dmgOf(a, ab), S = a.sing = { ...p, until: sim.time + d.prep, ab, gone: false, hz: sim.hazard(p.x, p.y, p.z, d.r, a.team, d.prep, 'singularity') };
+    sim.after(d.prep, () => {
+      if (a.sing === S) a.sing = null; if (S.gone) return; sim.ev('implode', a, { x: p.x, y: p.y, z: p.z, r: d.r, kind: 'space' }); sim.noiseAt(p.x, p.y, p.z, 45, a, 'habilidade');
+      enemiesIn(sim, p.x, p.y, p.z, d.r, a.team, u => { if (u.kind === 'structure' || !sim.map.col.los(p.x, p.y + 1.1, p.z, u.x, u.y + 1, u.z, a.team)) return; const dx = p.x - u.x, dz = p.z - u.z, D = Math.hypot(dx, dz); damage(sim, u, dmg, { src: a, type: 'ability', ab: 'singularity' }); if (!u.alive) return; shove(sim, u, dx, dz, Math.min(d.pull, D - .2), .32, { pull: true }); sim.abilityHit(a, ab, u); }); sim.hitDest(p.x, p.y + .5, p.z, 2, 60);
+    });
+  },
+  rupture(sim, a, ab, aim) {
+    const d = ab.def; if (a.sing && sim.time < a.sing.until) { fuse(sim, a, ab); return; }
+    const R = rangeOf(a, ab), dmg = dmgOf(a, ab); sim.ev('rupture', a, { r: R, dx: aim.dx, dy: aim.dy, dz: aim.dz }); sim.noise(a, 55, 'habilidade');
+    enemiesIn(sim, a.x, a.y, a.z, R, a.team, u => { const dx = u.x - a.x, dy = u.y + u.height * .5 - a.y - 1.1, dz = u.z - a.z, D = Math.hypot(dx, dy, dz) || 1; if ((dx * aim.dx + dy * aim.dy + dz * aim.dz) / D < .72 && D > 2.3) return; if (u.kind !== 'structure' && !sim.map.col.los(aim.x, aim.y, aim.z, u.x, u.y + 1.1, u.z, a.team)) return; damage(sim, u, dmg * (1 - .25 * clamp(D / R, 0, 1)), { src: a, type: 'ability', ab: 'rupture' }); if (!u.alive) return; shove(sim, u, dx, dz, d.push, .24, { up: 2.4 }); sim.abilityHit(a, ab, u); }); sim.hitDest(a.x + aim.dx * 2, a.y + 1, a.z + aim.dz * 2, 2.4, 110);
+    // Impulso contrário à mira: 4 m de alcance ou de altura
+    const h = Math.hypot(aim.dx, aim.dz), up = Math.sqrt(2 * 21 * d.self); if (h > .2) a.force = { vx: -aim.dx * d.self / .27, vz: -aim.dz * d.self / .27, t: .27, keep: .5 }; if (aim.dy < -.12) { a.vy = Math.min(15.2, Math.max(0, a.vy) * .35 - aim.dy * up); a.grounded = false; a.plat = null; a.coyote = 0; a.jumpBuf = 0; } a.sliding = false; a.dbl = true; a.specialAir = sim.time; a.techCount++;
+  },
+  zero(sim, a, ab) { if (a.zero) { endZero(sim, a, 'cancel'); return 'end'; } const d = ab.def, h = val(a, ab, 'absorb') + (d.ap || 0) * a.stats.ap; a.zero = { hp: h, max: h, got: 0, n: 0, t0: sim.time, until: sim.time + d.dur, arc: d.arc / 2 * DEG, slow: d.slow, ab }; a.reloadT = 0; return 'keep'; },
+  dimension(sim, a, ab) {
+    const d = ab.def, x = a.x, y = a.y, z = a.z, dur = durOf(a, ab), hz = sim.hazard(a.x, a.y, a.z, d.r, a.team, d.prep, 'dimension', a);
+    sim.channel(a, 'dimension', d.prep, () => { const Z = sim.zone({ kind: 'dimension', x: a.x, y: a.y, z: a.z, r: d.r, team: a.team, src: a, dur, spread: d.spread, stam: d.stam, tick: q => { if (!a.alive) { q.until = 0; return; } enemiesIn(sim, q.x, q.y, q.z, q.r, a.team, u => { if (u.kind === 'structure') return; addStatus(sim, u, 'slow', .4, d.slow, a, { id: 'dim' }); (q.seen ||= new Set()).has(u.id) || (q.seen.add(u.id), u.kind === 'agent' && sim.abilityHit(a, ab, u)); }); if (Math.hypot(a.x - q.x, a.z - q.z) < q.r) addStatus(sim, a, 'haste', .4, d.haste, a, { id: 'dim' }); } }); a.dimZ = Z; sim.ev('dimension', a, { x: a.x, y: a.y, z: a.z, r: d.r, dur }); sim.noise(a, 80, 'habilidade'); }, () => { hz.until = 0; ab.cd = Math.min(ab.cd, val(a, ab, 'cd') * .4); }, null, { free: true }); void x; void y; void z;
+  },
+});
+// Paradoxo Violeta: as duas energias se anulam numa fenda reta. A direção trava pouco antes do disparo e fica visível a todos.
+function fuse(sim, a, ab) {
+  const F = ab.def.fuse, S = a.sing, r = Math.ceil((ab.rank + S.ab.rank) / 2); S.gone = true; S.hz.until = 0; a.sing = null; const t = sim.time;
+  a.fuse = { F, ab, t0: t, until: t + F.prep, lock: t + F.prep - F.lock, dmg: abVal(F.dmg, r) + F.ap * a.stats.ap, hz: sim.lane(a.x, a.y + 1.2, a.z, 0, 0, F.range, F.width, a.team, F.prep + F.range / F.speed * .5, 'paradox') }; a.reloadT = 0; sim.ev('fuse', a, { x: S.x, y: S.y, z: S.z, d: F.prep }); sim.ev('voice', a, { k: 'paradox' }); sim.noise(a, 48, 'habilidade'); stepFuse(sim, a);
+}
+export function stepFuse(sim, a) {
+  const f = a.fuse, h = f.hz; if (a.fx.stun || a.fx.silence) { a.fuse = null; h.until = 0; sim.ev('interrupt', a, { k: 'paradox' }); return; }
+  if (sim.time < f.lock || !f.aim) { const m = makeAim(a), w = sim.map.col.raycast(m.x, m.y, m.z, m.dx, m.dy, m.dz, f.F.range, RAY, a.team); f.aim = m; f.len = w; } else { const m = makeAim(a); f.aim.x = m.x; f.aim.y = m.y; f.aim.z = m.z; } // a direção trava, a origem acompanha o corpo
+  const m = f.aim; h.x = m.x; h.y = m.y - 1.1; h.oy = m.y; h.z = m.z; h.dx = m.dx; h.dy = m.dy; h.dz = m.dz; h.len = f.len; h.lock = sim.time >= f.lock;
+  if (sim.time < f.until) return; a.fuse = null; const F = f.F, st = { n: 0 }; sim.noise(a, 95, 'habilidade'); a.kickP += 3 * DEG; a.act = { k: 'cast', t: sim.time, n: 1, id: 'paradoxfire' }; sim.ev('paradox', a, { dx: m.dx, dy: m.dy, dz: m.dz, len: f.len });
+  proj(sim, a, m, F.speed, { kind: 'paradox', r: F.width / 2, life: F.range / F.speed, pierce: true, noStruct: true, dmg: f.dmg, ab: 'paradox', loss: F.loss, dt: 'aet', onHit: (p, u) => { if (u.kind === 'agent') { st.n++; sim.abilityHit(a, f.ab, u); } }, onEnd: () => { if (!st.n) sim.after(.35, () => a.alive && sim.ev('voice', a, { k: 'miss' })); } });
+}
+export function endZero(sim, a, why) { const Z = a.zero; if (!Z) return; a.zero = null; Z.ab.cd = abVal(Z.ab.def.cd, Z.ab.rank) * (1 - a.stats.cdr); sim.ev('zeroend', a, { n: Z.n, got: Z.got, why }); if (Z.n && Z.got > 40) sim.ev('voice', a, { k: 'block' }); }
 export const ACTIVE = {
   flask(sim, a) { addStatus(sim, a, 'regen', 3, a.maxHp * .08, a, { id: 'flask' }); sim.ev('buff', a, { kind: 'flask' }); },
   statue(sim, a) { addStatus(sim, a, 'statue', 2, 1, a); a.vx = a.vz = 0; a.force = null; cleanse(sim, a); },

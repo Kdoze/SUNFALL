@@ -59,6 +59,12 @@ export const VOICE = {
   dante: { kill: 'Próximo.', ult: 'Agora vocês me irritaram.', win: 'Pago a primeira rodada.' }, aurora: { kill: 'Que a luz te receba.', ult: 'Fiquem sob o sol!', win: 'O coro volta a cantar.' },
   crow: { kill: 'Eu já sabia.', ult: 'Vejo todos vocês.', win: 'Essa informação é grátis.' }, kai: { kill: 'Rápido demais pra você.', ult: 'Tenta acompanhar!', win: 'Corrida até a base?' },
   magnus: { kill: 'Aço ruim quebra.', ult: 'À bigorna!', win: 'Agora limpem essas armas.' }, iris: { kill: 'Estava nas cartas.', ult: 'Troquem de lugar, queridos.', win: 'Eu li esse final.' },
+  kdoze: { select: ['Relaxa, eu resolvo. Provavelmente.'], kill: ['Você estava tão perto...', 'Foi mal, achei que você fosse desviar.', 'Nossa... isso era uma tentativa?'], block: ['Quase.', 'Quer sua bala de volta?', 'Faltou só um pouquinho.'], paradox: 'Vamos testar uma teoria.', miss: 'É... na minha cabeça funcionava.', ult: 'Bem-vindo ao espaço entre as coisas.', death: 'Tá... essa eu não calculei.', win: 'Eu disse que resolvia. Provavelmente.' },
   rex: { kill: 'Um a menos na fatura.', ult: 'Hora extra!', win: 'Contrato cumprido.' }, otto: { kill: 'Seu tempo acabou… literalmente.', ult: 'Vamos tentar de novo.', win: 'Pontualíssimo.' },
 };
+// Conversas entre agentes específicos quando estão na mesma partida
+export const DUOS = [
+  { a: 'kdoze', b: 'otto', lines: [['kdoze', 'Você controla o tempo, eu controlo o espaço... pensa nas possibilidades.'], ['otto', 'É exatamente isso que me preocupa.']] },
+];
+export const voiceLine = (id, k, rnd = Math.random) => { const v = VOICE[id] && VOICE[id][k]; return !v ? '' : Array.isArray(v) ? v[Math.floor(rnd() * v.length)] : v; };
 export const pickLine = (rng, key, vars = {}) => { const L = CHAT[key]; if (!L) return ''; return rng.pick(L).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '…'); };

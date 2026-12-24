@@ -4,9 +4,9 @@ import { RNG, clamp, dist2, Path } from '../core/math.js';
 import { ECON, XP, SKILL_LEVELS, ULT_LEVELS, LEVEL_GROWTH, RESPAWN, WANTED, WAVE, STRUCTS, MOVE, TEAMS } from '../data/config.js';
 import { AGENT, abVal } from '../data/agents.js';
 import { ITEM, itemCost, canEquip } from '../data/items.js';
-import { Unit, BASE_FX, tickStatus, addStatus, addShield, damage, heal, splash, knock, updateWeapon, tickSwing, stepProjectiles, weaponStats, recalcFx } from './combat.js';
+import { Unit, BASE_FX, tickStatus, addStatus, addShield, damage, heal, splash, knock, updateWeapon, tickSwing, stepProjectiles, stepPush, weaponStats, recalcFx } from './combat.js';
 import { stepMovement, startRide } from './movement.js';
-import { CAST, ACTIVE, makeAim } from './abilities.js';
+import { CAST, ACTIVE, makeAim, stepFuse, endZero } from './abilities.js';
 import { spawnWave, stepTroop, stepStructure, stepCamps, stepMob } from './troops.js';
 import { EclipseTrain, stepBosses, MapEvents, stepPickups } from './objectives.js';
 
@@ -46,7 +46,9 @@ export class Sim {
   noiseAt(x, y, z, r, u, kind) { this.sounds.push({ s: ++this.sseq, x, y, z, r, team: u ? u.team : -1, src: u, kind, t: this.time }); if (this.sounds.length > 400) this.sounds.splice(0, 200); }
   hearAll(kind) { this.ev('global', null, { kind }); }
   zone(o) { const z = { t0: this.time, until: this.time + o.dur, acc: 0, id: ++this.nid, ...o }; this.zones.push(z); this.ev('zone', null, { z }); return z; }
-  hazard(x, y, z, r, team, dur, kind, follow) { this.hazards.push({ x, y, z, r, team, t0: this.time, until: this.time + dur, kind, follow, id: ++this.nid }); }
+  hazard(x, y, z, r, team, dur, kind, follow) { const h = { x, y, z, r, team, t0: this.time, until: this.time + dur, kind, follow, id: ++this.nid }; this.hazards.push(h); return h; }
+  // Aviso em linha (trajetória reta visível antes do disparo)
+  lane(x, y, z, dx, dz, len, w, team, dur, kind) { const h = { shape: 'lane', x, y, z, dx, dz, len, w, r: w / 2, team, t0: this.time, until: this.time + dur, kind, id: ++this.nid }; this.hazards.push(h); return h; }
   projectile(p) { p.id = ++this.nid; p.born = this.time; this.projectiles.push(p); return p; }
   summon(o) { const u = this.addUnit(new Unit({ kind: 'summon', maxHp: o.hp, armor: 0, thinkT: 0, every: 0, ...o })); u.born = this.time; return u; }
   expire(u) { if (!u.alive) return; u.alive = false; u.removed = true; this.ev('expire', u); }
@@ -112,7 +114,7 @@ export class Sim {
   breakStealth(a) { if (a.fx.stealth) { a.statuses = a.statuses.filter(s => s.k !== 'stealth' && s.id !== 'cloak'); recalcFx(this, a); a.quietT = 0; } }
   consumeStealthBonus(a) { if (a.stealthBonus && this.time < a.stealthUntil) { const v = a.stealthBonus; a.stealthBonus = 0; return v; } return 0; }
   onDash(a) { if (a.pas.cape) { a.capeT = this.time + 1.5; addStatus(this, a, 'haste', 1.5, .2, a, { id: 'cape' }); } if (a.pas.dashshield && this.time > (a.dsCd || 0)) { a.dsCd = this.time + 6; addShield(this, a, 120, 3, null, 'dash'); } }
-  abilityHit(a, ab, u) { if (ab.hitN !== ab.castN) { ab.hitN = ab.castN; a.rec.castHits++; } }
+  abilityHit(a, ab, u) { if (ab.hitN !== ab.castN) { ab.hitN = ab.castN; a.rec.castHits++; } const P = a.def.passive; if (P.icd && u && u.kind === 'agent' && u.team !== a.team && this.time > (a.warpCd || 0)) { a.warpCd = this.time + P.icd; a.warp = this.time + P.dur; this.ev('warp', a); } }
   onAgentHurt(u, src, v, o) {
     src.attackedAlly = this.time; src.attackedNear = { x: u.x, z: u.z }; if (u.channel && (u.channel.k === 'recall' || u.channel.k === 'sabotage' || (u.channel.k === 'revive' && (u.channel.hurt = (u.channel.hurt || 0) + v) > u.maxHp * .16))) this.interrupt(u, src);
     if (u.brain) u.brain.onHurt(src, v, o); this.trackFight(u, src);
@@ -125,11 +127,11 @@ export class Sim {
   endMecha(a) { if (!a.mecha) return; a.mecha = null; a.weapon = a.weaponBase; a.radius = MOVE.radius; a.height = MOVE.height; a.ammo = this.magOf(a); a.hp = Math.max(a.hp, a.maxHp * .25); this.ev('mechaend', a); this.ev('explosion', null, { x: a.x, y: a.y + 1, z: a.z, r: 2, kind: 'puff' }); }
 
   cast(a, i, aim) {
-    const ab = a.abilities[i]; if (!ab || a.fx.stun || a.channel || a.fx.spectral || a.mantle || a.lockT > 0) return false;
+    const ab = a.abilities[i]; if (!ab || a.fx.stun || a.channel || a.fx.spectral || a.mantle || a.lockT > 0 || a.fuse || (a.zero && ab.def.id !== 'zero')) return false;
     if (a.mecha && i !== 3) { if (i === 0 && a.mecha.stomp <= 0) { a.mecha.stomp = 5; this.ev('slam', a, { r: 6 }); splash(this, a.x, a.y + 1, a.z, 6, 90 + a.stats.ap * .5, { src: a, type: 'ability', ab: 'mecha' }, .4, u => { if (u.kind === 'agent') { const dx = u.x - a.x, dz = u.z - a.z, d = Math.hypot(dx, dz) || 1; knock(u, dx / d * 7, dz / d * 7, 6, .4); } }); return true; } return false; }
     if (ab.rank <= 0 || a.fx.silence || (ab.cd > 0 && !(ab.def.id === 'mecha' && a.mecha))) return false;
     if (a.ride) { a.ride = null; } aim = aim || makeAim(a); const dunes = ab.def.id === 'dunes' && a.dunes, stealthOk = ['cloak', 'blink', 'spectral'].includes(ab.def.id); const first = ab.castN; ab.castN = ++this.nid; const r = CAST[ab.def.id](this, a, ab, aim);
-    if (r === false) { ab.castN = first; return false; } if (!dunes) { a.rec.casts++; } if (!stealthOk && ab.def.id !== 'mooncard' && ab.def.id !== 'decoy') this.breakStealth(a);
+    if (r === false || r === 'end') { ab.castN = first; return r === 'end'; } if (!dunes) { a.rec.casts++; } if (!stealthOk && ab.def.id !== 'mooncard' && ab.def.id !== 'decoy') this.breakStealth(a);
     if (r !== 'keep') ab.cd = abVal(ab.def.cd, ab.rank) * (1 - a.stats.cdr); if (a.def.id === 'otto') for (const q of a.abilities) if (q !== ab && q.cd > 0) q.cd = Math.max(0, q.cd - 1.2);
     if (!a.channel) a.act = a.act && a.act.k === 'slam' && a.act.t === this.time ? a.act : { k: 'cast', t: this.time, n: i, id: ab.def.id }; a.lastCast = this.time; this.ev('cast', a, { i, id: ab.def.id }); if (ab.def.id !== 'cloak') this.noise(a, i === 3 ? 70 : 32, 'habilidade'); return true;
   }
@@ -147,9 +149,10 @@ export class Sim {
     const es = this.map.spawns[1 - a.team]; if (dist2(a.x, a.z, es.x, es.z) < this.map.fountainR) { a.hp -= a.maxHp * .3 * dt; if (a.hp <= 0) { a.hp = 0; this.kill(a, null, {}); return; } }
     for (const b of a.abilities) if (b.cd > 0) b.cd = Math.max(0, b.cd - dt);
     if (a.mecha) { a.mecha.stomp -= dt; if (this.time > a.mecha.until) this.endMecha(a); } if (a.duel && this.time > a.duel.until) a.duel = null; if (a.dunes && this.time > a.dunes.until) { a.dunes = null; a.abilities[3].cd = abVal(a.def.abilities[3].cd, a.abilities[3].rank) * (1 - a.stats.cdr); } if (a.inv && this.time > a.inv.until) { a.inv = null; a.abilities[3].cd = 12; }
+    if (a.zero && (this.time > a.zero.until || a.zero.hp <= 0 || a.fx.stun)) endZero(this, a, a.zero.hp <= 0 ? 'break' : 'time'); if (a.fuse) stepFuse(this, a); a.inDim = a.dimZ && this.time < a.dimZ.until && dist2(a.x, a.z, a.dimZ.x, a.dimZ.z) < a.dimZ.r ? a.dimZ : null;
     if (a.shieldW) { if (this.time > a.shieldW.until) this.dropShield(a); else this.moveShield(a); }
     // Canalizações
-    if (a.channel) { const c = a.channel; c.t += dt; if (a.fx.stun || (c.k !== 'piercer' && (Math.hypot(inp.mx, inp.mz) > .3 && c.t > .3 || inp.jump || inp.dash)) || (c.k === 'sabotage' && !(c.target.alive && dist2(a.x, a.z, c.target.x, c.target.z) < 4.6))) this.interrupt(a); else if (c.t >= c.d) { a.channel = null; c.done(); } }
+    if (a.channel) { const c = a.channel; c.t += dt; if (a.fx.stun || (c.k !== 'piercer' && !c.free && (Math.hypot(inp.mx, inp.mz) > .3 && c.t > .3 || inp.jump || inp.dash)) || (c.k === 'sabotage' && !(c.target.alive && dist2(a.x, a.z, c.target.x, c.target.z) < 4.6))) this.interrupt(a); else if (c.t >= c.d) { a.channel = null; c.done(); } }
     if (inp.recall && !a.channel && !a.atFountain && a.grounded && !a.fx.silence && this.time - a.lastAgentHit > 1.5) this.channel(a, 'recall', 5, () => { this.ev('recall', a); a.x = sp.x + (a.team ? -1 : 1) * 2; a.y = sp.y + .1; a.z = sp.z + (a.idx - 2.5) * 1.6; a.vx = a.vy = a.vz = 0; a.plat = null; this.ev('recallend', a); });
     if (inp.cast >= 0) this.cast(a, inp.cast, inp.castAim); if (inp.item >= 0) this.useItem(a, inp.item);
     if (inp.interact) this.interact(a);
@@ -197,7 +200,7 @@ export class Sim {
     this.ev('death', u, { by: src, type: o && o.type });
   }
   killAgent(u, src, o = {}) {
-    const E = ECON; u.rec.deaths++; u.hp = 0; u.respawnT = u.respawnD = RESPAWN(u.level, this.time); u.channel && this.interrupt(u, src); this.dropShield(u); if (u.mecha) this.endMecha(u); u.alive = false; u.statuses = []; u.fx = BASE_FX; u.shields = []; u.ride = u.force = u.mantle = u.ledge = u.sweep = u.chargeS = u.duel = u.dunes = u.inv = null; u.sliding = false; u.dashT = 0; u.furyT = u.overT = u.thermalT = 0;
+    const E = ECON; u.rec.deaths++; u.hp = 0; u.respawnT = u.respawnD = RESPAWN(u.level, this.time); u.channel && this.interrupt(u, src); this.dropShield(u); if (u.mecha) this.endMecha(u); u.alive = false; u.statuses = []; u.fx = BASE_FX; u.shields = []; u.ride = u.force = u.mantle = u.ledge = u.sweep = u.chargeS = u.duel = u.dunes = u.inv = u.inDim = null; if (u.zero) endZero(this, u, 'time'); if (u.fuse) { u.fuse.hz.until = 0; u.fuse = null; } if (u.dimZ) { u.dimZ.until = 0; u.dimZ = null; } u.warp = 0; u.sliding = false; u.dashT = 0; u.furyT = u.overT = u.thermalT = 0;
     let killer = src && src.kind === 'agent' ? src : null; const helpers = [];
     if (!killer) { let bt = -1; for (const [id, t] of u.hitBy) if (this.time - t < 12 && t > bt) { const a = this.agents.find(q => q.id === id); if (a && a.team !== u.team) { bt = t; killer = a; } } }
     for (const [id, t] of u.hitBy) if (this.time - t < 11) { const a = this.agents.find(q => q.id === id); if (a && a !== killer && a.team !== u.team) helpers.push(a); }
@@ -257,7 +260,7 @@ export class Sim {
     this.stepLifts(dt); this.train.step(dt); this.mapEvents.step(dt); stepBosses(this, dt); stepCamps(this, dt); stepPickups(this, dt); this.stepPads();
     for (const a of this.agents) { if (a.brain) a.brain.update(dt); this.stepAgent(a, dt); }
     for (let i = 0; i < this.units.length; i++) {
-      const u = this.units[i]; if (!u.alive) continue; if (u.kind === 'agent') continue; if (u.statuses.length || u.shields.length) { tickStatus(this, u, dt); if (!u.alive) continue; }
+      const u = this.units[i]; if (!u.alive) continue; if (u.kind === 'agent') continue; if (u.statuses.length || u.shields.length) { tickStatus(this, u, dt); if (!u.alive) continue; } if (u.push) { stepPush(this, u, dt); continue; }
       if (u.kind === 'troop') stepTroop(this, u, dt); else if (u.kind === 'structure') stepStructure(this, u, dt); else if (u.kind === 'mob') stepMob(this, u, dt);
       else if (u.kind === 'summon') { if (t > u.until || !u.owner) { this.expire(u); continue; } u.thinkT -= dt; if (u.thinkT <= 0) { const d = Math.max(dt, u.every || dt); u.thinkT = u.every; u.think(u, d); } }
     }

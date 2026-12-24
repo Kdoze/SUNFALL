@@ -9,7 +9,7 @@ export const airborne = a => !a.grounded && !a.ride;
 export function stepMovement(sim, a, dt) {
   const { col, terrain } = sim.map, inp = a.input, fx = a.fx, st = a.stats;
   // Stamina
-  if (a.stamT > 0) a.stamT -= dt; else if (a.stam < st.stamina) a.stam = Math.min(st.stamina, a.stam + dt / M.staminaRegen * (1 + st.stamRegen));
+  if (a.stamT > 0) a.stamT -= dt; else if (a.stam < st.stamina) a.stam = Math.min(st.stamina, a.stam + dt / M.staminaRegen * (1 + st.stamRegen + (a.inDim ? a.inDim.stam : 0)));
   a.landT = Math.max(0, a.landT - dt); a.wallT = Math.max(0, a.wallT - dt); a.slideCd = Math.max(0, a.slideCd - dt); a.knockT = Math.max(0, a.knockT - dt);
   const lock = fx.stun || a.lockT > 0; if (a.lockT > 0) a.lockT -= dt;
   if (a.ride) { if (stepRide(sim, a, dt, lock)) return; }
@@ -19,7 +19,7 @@ export function stepMovement(sim, a, dt) {
   if (a.ledge) { if (stepLedge(sim, a, dt, lock)) return; }
 
   let mx = inp.mx, mz = inp.mz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
-  if (lock || fx.root || a.channel) { mx = mz = 0; }
+  if (lock || fx.root || (a.channel && !a.channel.free)) { mx = mz = 0; }
   const moving = mx * mx + mz * mz > .01;
   // Agachar / deslizar
   const sp = Math.hypot(a.vx, a.vz), wantC = inp.crouch && !lock;
@@ -27,16 +27,17 @@ export function stepMovement(sim, a, dt) {
   a.crouch = wantC; if (!wantC || !a.grounded || sp < 3.1) a.sliding = false;
   // Sprint progressivo fora de combate
   const f = moving ? mx * fwdX(a.yaw) + mz * fwdZ(a.yaw) : 0;
-  const canSprint = moving && f > .35 && !inp.fire && !inp.aim && !a.crouch && sim.time - a.lastShot > .7 && sim.time - a.lastAgentHit > 1.6 && !a.firingSlow;
+  const canSprint = moving && f > .35 && !inp.fire && !inp.aim && !a.crouch && !a.zero && !a.fuse && !a.channel && sim.time - a.lastShot > .7 && sim.time - a.lastAgentHit > 1.6 && !a.firingSlow;
   a.sprintT = canSprint ? Math.min(a.sprintT + dt, 2) : 0; a.sprint = clamp((a.sprintT - M.sprintDelay * .4) / .8, 0, 1);
   let speed = st.speed * fx.speedMul * (1 + (M.sprintMult - 1) * a.sprint);
   if (a.crouch && !a.sliding) speed *= M.crouchMult; else if (f < -.3) speed *= M.backMult; else if (f < .3) speed *= M.strafeMult;
-  if (inp.aim && a.aimT > .3) speed *= .72; if (a.inWater) speed *= M.waterMult;
+  if (inp.aim && a.aimT > .3) speed *= .72; if (a.zero) speed *= 1 - a.zero.slow; if (a.fuse || (a.channel && a.channel.free)) speed *= .55; if (a.inWater) speed *= M.waterMult;
 
   // Esquiva direcional
-  if (inp.dash && !lock && !fx.root && !fx.tar && a.dashT <= 0 && !a.channel && useStamina(a)) {
+  if (inp.dash && !lock && !fx.root && !fx.tar && a.dashT <= 0 && (!a.channel || a.channel.free) && (a.warp > sim.time || useStamina(a))) {
+    const W = a.warp > sim.time ? a.def.passive.dist : 0; if (a.force && a.force.pull) a.force = null;
     let dx = mx, dz = mz; if (!moving) { dx = fwdX(a.yaw); dz = fwdZ(a.yaw); } const l = Math.hypot(dx, dz);
-    a.dashX = dx / l; a.dashZ = dz / l; a.dashT = M.dashTime; a.dashV = (a.grounded ? M.dash : M.airDash) * (.6 + .4 * fx.speedMul); if (!a.grounded) a.vy = Math.max(a.vy, 1.5);
+    a.dashX = dx / l; a.dashZ = dz / l; a.dashT = M.dashTime; a.dashV = (a.grounded || W ? M.dash : M.airDash) * (.6 + .4 * fx.speedMul) * (W || 1); if (W) { a.warp = 0; sim.ev('afterimage', a, { dx: a.dashX, dz: a.dashZ }); } if (!a.grounded) a.vy = Math.max(a.vy, 1.5);
     a.lastDash = sim.time; a.techCount++; sim.onDash(a); sim.ev('dash', a);
   }
   // Saltos

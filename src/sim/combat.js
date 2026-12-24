@@ -1,5 +1,5 @@
 // Unidades, efeitos de estado, dano, cura, armas e projéteis.
-import { clamp, dirFrom, DEG } from '../core/math.js';
+import { clamp, dirFrom, DEG, angleDiff, yawTo } from '../core/math.js';
 import { BACKDOOR, ECON, MIT, PHYS, mitigation } from '../data/config.js';
 import { ITEM } from '../data/items.js';
 
@@ -86,7 +86,8 @@ export function damage(sim, u, v, o = {}) {
   if (src && src.team === u.team && u.kind !== 'mob' && !o.self) return 0;
   const isAg = src && src.kind === 'agent';
   if (src) { v *= 1 + (src.fx.dmgUp || 0); v *= 1 - (src.fx.weak || 0); }
-  v *= 1 + u.fx.amp;
+  v *= 1 + u.fx.amp; damage.blocked = false;
+  if (u.zero && o.ray && src && src.team !== u.team && zeroFaces(u, src.x, src.z)) { v -= zeroAbsorb(sim, u, v, o.x, o.y, o.z, src); if (v <= .01) { damage.blocked = true; return 0; } }
   if (isAg) {
     const mk = u.statuses.length ? u.statuses.find(s => s.k === 'mark' && s.src === src) : null; if (mk) v *= 1 + mk.v;
     if (src.pas.execute && u.hp < u.maxHp * .3 && u.kind === 'agent') v *= 1.18;
@@ -140,6 +141,16 @@ export function damage(sim, u, v, o = {}) {
   }
   return raw;
 }
+// Distorção espacial de Kdoze: só cobre o arco frontal e só até o limite de absorção.
+export const zeroFaces = (u, x, z) => Math.abs(angleDiff(u.yaw, yawTo(x - u.x, z - u.z))) <= u.zero.arc;
+export function zeroAbsorb(sim, u, v, x, y, z, src) { const Z = u.zero, m = Math.min(Z.hp, v); if (m <= 0) return 0; Z.hp -= m; Z.n++; Z.got += m; u.rec.absorbed = (u.rec.absorbed || 0) + m; const d = src ? Math.hypot(src.x - u.x, src.z - u.z) || 1 : 1; sim.ev('zeroblock', u, { v: m, x: x ?? u.x, y: y ?? u.y + 1.3, z: z ?? u.z, dx: src ? (src.x - u.x) / d : 0, dz: src ? (src.z - u.z) / d : 0, n: Z.n }); return m; }
+// Deslocamento físico controlado (atração/repulsão): respeita paredes, resistência a controle e limites do mapa.
+export function shove(sim, u, dx, dz, dist, T = .28, o = {}) {
+  if (u.kind === 'structure' || u.kind === 'boss' || u.kind === 'train' || u.fx.unstop || u.fx.invuln || u.mecha || dist <= .05) return; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+  if (u.kind === 'agent') { u.force = { vx: dx * dist / T, vz: dz * dist / T, t: T, keep: .12, pull: !!o.pull }; if (!o.pull) { u.dashT = 0; } u.ride = null; u.mantle = null; u.ledge = null; u.sliding = false; if (o.up) { u.vy = o.up; u.grounded = false; } return; }
+  if (u.kind === 'summon') return; const w = sim.map.col.raycast(u.x, u.y + .7, u.z, dx, 0, dz, dist + u.radius, null, -1), m = Math.max(0, Math.min(dist, w - u.radius)); u.push = { x: dx * m / T, z: dz * m / T, t: T };
+}
+export function stepPush(sim, u, dt) { const p = u.push, x = u.x + p.x * dt, z = u.z + p.z * dt, o = {}; sim.map.col.ground(x, z, u.y + 1, .7, .1, o); if (Math.abs(o.h - u.y) < 1.1) { u.x = x; u.z = z; u.y = o.h; } if ((p.t -= dt) <= 0) u.push = null; }
 export function splash(sim, x, y, z, r, v, o, fall = .5, each) {
   let n = 0; const src = o.src;
   sim.near(x, z, r + 3, u => {
@@ -186,17 +197,17 @@ export function weaponStats(sim, a) { // valores efetivos da arma
 }
 export function spreadOf(a) {
   const w = a.weapon; let s = w.spread + (w.aimSpread - w.spread) * a.aimT; const mv = clamp(Math.hypot(a.vx, a.vz) / 7, 0, 1.4);
-  s += w.moveSpread * mv * (1 - a.aimT * .6) + (a.grounded || a.ride ? 0 : w.airSpread * (1 - a.aimT * .4)) + a.bloom; if (a.crouch && !a.sliding) s *= .8; if (a.bipodT > 0) s *= .3; if (a.fx.blind) s += a.fx.blind * 2.2; if (a.duel) s = 0; return Math.max(0, s);
+  s += w.moveSpread * mv * (1 - a.aimT * .6) + (a.grounded || a.ride ? 0 : w.airSpread * (1 - a.aimT * .4)) + a.bloom; if (a.crouch && !a.sliding) s *= .8; if (a.bipodT > 0) s *= .3; if (a.inDim) s *= a.inDim.spread; if (a.fx.blind) s += a.fx.blind * 2.2; if (a.duel) s = 0; return Math.max(0, s);
 }
 const D3 = {}, OR = {}, HIT = {}, RAY = {};
 export function updateWeapon(sim, a, dt) {
   const w = a.weapon, inp = a.input, ws = weaponStats(sim, a), fx = a.fx;
   a.fireCd -= dt; a.bloom = Math.max(0, a.bloom - dt * (w.bloomMax + 1.5) * 1.6); a.meleeCd -= dt; a.altCd = Math.max(0, a.altCd - dt); a.bipodT = Math.max(0, (a.bipodT || 0) - dt);
-  const busy = fx.stun || a.channel || a.mantle || a.lockT > 0;
+  const busy = fx.stun || a.channel || a.mantle || a.lockT > 0 || a.zero || a.fuse;
   a.aimT = clamp(a.aimT + (inp.aim && !busy && !a.reloadT && w.type !== 'melee' ? dt * 6.5 : -dt * 8), 0, 1);
   if (a.def.id === 'rex' && !a.mecha) a.heat = clamp((a.heat || 0) + (inp.fire && a.ammo > 0 && !a.reloadT ? dt * .08 : -dt * .25), 0, .22);
   // Recarga
-  if (a.reloadT > 0) { a.reloadT -= dt; if (a.reloadT <= 0) { a.reloadT = 0; a.ammo = ws.mag; sim.ev('reloaded', a); } }
+  if (a.reloadT > 0) { a.reloadT -= dt; if (a.reloadT <= 0) { const left = a.reloadT; a.reloadT = 0; if (w.shell) { a.ammo++; sim.ev('shell', a); if (a.ammo < ws.mag && !inp.fire) { a.reloadD = ws.reload; a.reloadT = left + ws.reload; } else sim.ev('reloaded', a); } else { a.ammo = ws.mag; sim.ev('reloaded', a); } } }
   else if (ws.mag && !busy && ((inp.reload && a.ammo < ws.mag) || a.ammo <= 0) && !a.duel) { a.reloadT = ws.reload; a.reloadD = ws.reload; sim.ev('reload', a, { d: ws.reload }); }
   // Corpo a corpo
   if (inp.melee && a.meleeCd <= 0 && !busy && !fx.disarm) { a.meleeCd = .9; a.reloadT = 0; a.act = { k: 'melee', t: sim.time }; sim.breakStealth(a); sim.ev('melee', a); a.pendingMelee = .16; if (Math.hypot(a.vx, a.vz) < 7 && a.grounded) { a.vx += -Math.sin(a.yaw) * 4; a.vz += -Math.cos(a.yaw) * 4; } }
@@ -209,7 +220,7 @@ export function updateWeapon(sim, a, dt) {
   a.firing = false;
   if (a.burstLeft > 0) { if (a.fireCd <= 0 && a.ammo > 0 && !busy) { a.burstLeft--; shoot(sim, a, w, ws); a.fireCd = a.burstLeft ? .065 : w.burst / ws.rate - .065 * (w.burst - 1); } return; }
   if (!inp.fire || busy || fx.disarm || a.fireCd > 0 || a.dashT > 0) return;
-  if (a.reloadT > 0) { if (w.kind === 'shotgun' && a.ammo > 0) { a.reloadT = 0; } else return; }
+  if (a.reloadT > 0) { if ((w.kind === 'shotgun' || w.shell) && a.ammo > 0) { a.reloadT = 0; } else return; }
   if (w.type !== 'melee' && a.ammo <= 0 && !a.duel) return;
   if (w.type === 'melee') { a.fireCd = 1 / ws.rate; a.lastShot = sim.time; a.act = { k: 'swing', t: sim.time, n: (a.swingN = (a.swingN || 0) + 1) }; sim.breakStealth(a); sim.ev('swing', a); sim.noise(a, 18, 'golpe'); a.swingT = .18; a.firing = true; a.swingDmg = ws.dmg; return; }
   if (w.burst) { a.burstLeft = w.burst - 1; shoot(sim, a, w, ws); a.fireCd = .065; return; }
@@ -242,17 +253,17 @@ function shoot(sim, a, w, ws) {
   sim.ev('shot', a, { kind: w.kind, duel, x: OR.x, y: OR.y, z: OR.z }); sim.noise(a, w.silent ? 16 : 62, 'tiro'); a.rec.shots++; let anyHit = false, enemyHit = false;
   for (let i = 0; i < (w.pellets || 1); i++) {
     const ang = sim.rng.next() * 6.2832, rr = Math.sqrt(sim.rng.next()) * sp, yaw = a.yaw + Math.cos(ang) * rr, pit = a.pitch + Math.sin(ang) * rr; dirFrom(yaw, pit, D3);
-    const base = { src: a, type: 'weapon', pen, duel };
+    const base = { src: a, type: 'weapon', pen, duel, ray: true };
     if (w.type === 'projectile') {
       sim.projectile({ kind: w.kind, src: a, team: a.team, x: OR.x + D3.x * .5, y: OR.y + D3.y * .5, z: OR.z + D3.z * .5, vx: D3.x * w.speed, vy: D3.y * w.speed, vz: D3.z * w.speed, grav: w.grav || 0, r: w.pr || .12, life: 2.2, dmg: dmg + (i ? 0 : cloakBonus), type: 'weapon', head: headMul(w.head, a), dt: w.dt, splash: spl, dot: w.dot, fall: w.fall, fallMin: w.fallMin, ox: OR.x, oz: OR.z, weapon: true, pen }); continue;
     }
-    const wd = sim.map.col.raycast(OR.x, OR.y, OR.z, D3.x, D3.y, D3.z, w.fall[1] * 1.9 + 20, RAY, a.team); const wc = RAY.col, wn = [RAY.nx, RAY.ny, RAY.nz], terr = RAY.terrain;
+    const wd = sim.map.col.raycast(OR.x, OR.y, OR.z, D3.x, D3.y, D3.z, w.maxR || w.fall[1] * 1.9 + 20, RAY, a.team); const wc = RAY.col, wn = [RAY.nx, RAY.ny, RAY.nz], terr = RAY.terrain;
     firstUnit(sim, OR.x, OR.y, OR.z, D3.x, D3.y, D3.z, wd, u => u.team !== a.team, 0, HIT);
     const t = HIT.t, hx = OR.x + D3.x * t, hy = OR.y + D3.y * t, hz = OR.z + D3.z * t;
     if (HIT.u) {
-      const u = HIT.u, head = HIT.head; let v = dmg * falloff(w, t); let crit = head;
+      const u = HIT.u, head = HIT.head; let v = dmg * (a.inDim && Math.hypot(u.x - a.inDim.x, u.z - a.inDim.z) < a.inDim.r ? 1 : falloff(w, t)); let crit = head;
       if (head) v *= headMul(w.head, a); else if (critCharge(a)) { v *= MIT.crit; crit = true; }
-      v += i ? 0 : cloakBonus; v = passiveMul(sim, a, u, v, t); damage(sim, u, v, { ...base, crit, head, dt: w.dt, x: hx, y: hy, z: hz, expl: false }); onWeaponHit(sim, a, u, true, i); anyHit = true; if (u.kind === 'agent') { enemyHit = true; if (head) a.rec.heads++; }
+      v += i ? 0 : cloakBonus; v = passiveMul(sim, a, u, v, t); damage(sim, u, v, { ...base, crit, head, dt: w.dt, x: hx, y: hy, z: hz, expl: false }); if (damage.blocked) { if (!sim.headless && i < 5) sim.ev('tracer', a, { x: hx - D3.x * .8, y: hy - D3.y * .8, z: hz - D3.z * .8, w: w.kind, hit: null, wall: null, duel, i }); continue; } onWeaponHit(sim, a, u, true, i); anyHit = true; if (u.kind === 'agent') { enemyHit = true; if (head) a.rec.heads++; }
       if (duel && u.kind === 'agent') addStatus(sim, u, 'slow', .8, .3, a);
       if (a.overT > sim.time) splash(sim, hx, hy, hz, 2.4, a.overSplash, { src: a, type: 'ability', ab: 'overload' }, .4);
     } else if (wc || terr) { if (wc && wc.dest) sim.damageDest(wc.dest, dmg * (w.pellets ? 1.2 : 1)); if (wc && wc.hpShield) wc.hpShield(dmg * falloff(w, t), a); }
@@ -285,25 +296,26 @@ export function stepProjectiles(sim, dt) {
     const sx = p.vx * dt * sm, sy = p.vy * dt * sm, sz = p.vz * dt * sm, len = Math.hypot(sx, sy, sz); let dead = p.life <= 0 || p.gone, timeout = dead;
     if (!dead && len > 1e-6) {
       const dx = sx / len, dy = sy / len, dz = sz / len; const wd = p.ghost ? len : sim.map.col.raycast(p.x, p.y, p.z, dx, dy, dz, len, RAY, p.team), wall = wd < len, wc = RAY.col, wt = RAY.terrain, nx = RAY.nx, ny = RAY.ny, nz = RAY.nz;
-      if (!p.nohit) firstUnit(sim, p.x, p.y, p.z, dx, dy, dz, wd, u => (p.allies ? u.team === p.team && u !== p.src && u.kind === 'agent' : u.team !== p.team) && !(p.done && p.done.has(u.id)), p.r, HIT); else { HIT.u = null; HIT.t = wd; }
+      if (!p.nohit) firstUnit(sim, p.x, p.y, p.z, dx, dy, dz, wd, u => !(p.noStruct && u.kind === 'structure') && (p.allies ? u.team === p.team && u !== p.src && u.kind === 'agent' : u.team !== p.team) && !(p.done && p.done.has(u.id)), p.r, HIT); else { HIT.u = null; HIT.t = wd; }
       const t = HIT.t; p.x += dx * t; p.y += dy * t; p.z += dz * t;
-      if (HIT.u) { const u = HIT.u, head = HIT.head; hitProjectile(sim, p, u, head); if (!p.pierce) dead = true; else (p.done ||= new Set()).add(u.id); }
+      if (HIT.u) { const u = HIT.u, head = HIT.head; hitProjectile(sim, p, u, head); if (!p.pierce || p.eaten) dead = true; else (p.done ||= new Set()).add(u.id); }
       else if (wall) {
         if (wc && wc.hpShield) { wc.hpShield(p.dmg || 40, p.src); dead = true; } else if (wc && wc.dest && p.dmg) sim.damageDest(wc.dest, p.dmg);
         if (!dead) { if (p.bounce > 0) { p.bounce--; const d = p.vx * nx + p.vy * ny + p.vz * nz; p.vx = (p.vx - 2 * d * nx) * p.rest; p.vy = (p.vy - 2 * d * ny) * p.rest; p.vz = (p.vz - 2 * d * nz) * p.rest; p.x += nx * .05; p.y += ny * .05; p.z += nz * .05; } else { dead = true; p.hitWall = wc || wt; p.nx = nx; p.ny = ny; p.nz = nz; } }
         if (p.weapon && !p.splash) sim.ev('impact', null, { x: p.x, y: p.y, z: p.z, n: [nx, ny, nz], mat: wc ? wc.mat : 'sand', kind: p.kind });
       }
     }
-    if (dead) { if (p.splash && !timeout) explode(sim, p); if (p.onEnd) p.onEnd(p, timeout); p.gone = true; L[i] = L[L.length - 1]; L.pop(); }
+    if (dead) { if (p.splash && !timeout && !p.eaten) explode(sim, p); if (p.onEnd && !p.eaten) p.onEnd(p, timeout); p.gone = true; L[i] = L[L.length - 1]; L.pop(); }
   }
 }
 function hitProjectile(sim, p, u, head) {
-  const a = p.src; if (p.onHit) p.onHit(p, u, head);
+  const a = p.src; if (u.zero && !p.allies && zeroFaces(u, p.x - p.vx, p.z - p.vz)) { const v = p.dmg || 55, m = zeroAbsorb(sim, u, v, p.x, p.y, p.z, { x: p.x - p.vx, z: p.z - p.vz }); if (m >= v - .01) { p.eaten = true; return; } if (p.dmg) p.dmg -= m; }
+  if (p.onHit) p.onHit(p, u, head);
   if (p.dmg && !p.splash && !p.allies) {
     const d = p.ox !== undefined ? Math.hypot(p.x - p.ox, p.z - p.oz) : 0; let v = p.dmg * (p.fall ? falloff(p, d) : 1), crit = false; if (p.weapon) { if (head) { v *= p.head; crit = true; } else if (critCharge(a)) { v *= MIT.crit; crit = true; } v = passiveMul(sim, a, u, v, d); }
     damage(sim, u, v, { src: a, type: p.type || 'ability', crit, head: head && !!p.weapon && p.head > 1, dt: p.dt, ab: p.ab, pen: p.pen, x: p.x, y: p.y, z: p.z, structMult: p.structMult });
     if (p.weapon) { onWeaponHit(sim, a, u, true); const q = 1 / (a.def.weapon.pellets || 1); a.rec.hits += q; if (u.kind === 'agent') { a.rec.agentHits += q; if (head) a.rec.heads += q; } if (p.dot) { addStatus(sim, u, 'poison', 2.4, p.dot + a.stats.ap * .06, a, { id: 'nyxw', data: { ab: 'gas' } }); } }
-    if (p.slow) addStatus(sim, u, 'slow', 1.2, p.slow, a);
+    if (p.slow) addStatus(sim, u, 'slow', 1.2, p.slow, a); if (p.loss && u.kind === 'agent') p.dmg *= 1 - p.loss;
   }
 }
 function explode(sim, p) {

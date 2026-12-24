@@ -33,7 +33,7 @@ export function stepTroop(sim, u, dt) {
     else if (u.cd <= 0 && !u.fx.disarm) {
       u.cd = 1 / T.rate; u.atkT = sim.time; const v = u.dmg * (t.kind === 'structure' ? T.structMult : t.kind === 'agent' ? .85 : 1);
       if (T.splash) { sim.projectile({ kind: 'shell', src: u, team: u.team, x: u.x, y: u.y + 2, z: u.z, ...sim.lobVel(u.x, u.y + 2, u.z, t.x, t.y + 1, t.z, 1.1), grav: 18, r: .3, life: 2, dmg: v, splash: T.splash, type: 'troop' }); }
-      else { damage(sim, t, v, { src: u, type: 'troop' }); if (T.range > 5) sim.ev('trooptracer', u, { to: t }); else sim.ev('troopmelee', u, { to: t }); }
+      else { damage(sim, t, v, { src: u, type: 'troop', ray: T.range > 5 }); if (T.range > 5) sim.ev('trooptracer', u, { to: t }); else sim.ev('troopmelee', u, { to: t }); }
     }
   } else { // segue a rota
     if (u.rush && Math.abs(u.d - path.length / 2) < 60) u.rush = false;

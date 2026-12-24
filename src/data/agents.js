@@ -1,11 +1,11 @@
-// Definições dos 16 agentes: atributos, armas, passivas, habilidades e metadados de IA.
+// Definições dos 17 agentes: atributos, armas, passivas, habilidades e metadados de IA.
 // Valores por grau: [1,2,3,4] (habilidades) e [1,2,3] (suprema). `ap` = proporção do poder de habilidade.
 const W = o => ({ type: 'hitscan', pellets: 1, spread: .6, moveSpread: 1.1, airSpread: 1.6, aimSpread: .45, bloom: .25, bloomMax: 2.2, recoil: [.5, .18], fall: [24, 55], fallMin: .45, head: 1.6, auto: true, dt: 'bal', zoom: 1.25, ...o });
 export const ROLES = { duelista: 'Duelista', tanque: 'Tanque', suporte: 'Suporte', assassino: 'Assassino', atirador: 'Atirador', controle: 'Controle', especialista: 'Especialista', recon: 'Reconhecimento' };
 
 export const AGENTS = [
   {
-    id: 'silas', name: 'Silas', title: 'O Pistoleiro', role: 'duelista', cls: 'Duelista', diff: 2, hp: 640, armor: 13, spirit: 6, speed: 6.5, regen: 2.2, stamina: 3,
+    id: 'silas', rate: [3, 4, 3, 1, 2], name: 'Silas', title: 'O Pistoleiro', role: 'duelista', cls: 'Duelista', diff: 3, hp: 640, armor: 13, spirit: 6, speed: 6.5, regen: 2.2, stamina: 3,
     weapon: W({ name: 'Gêmeas de Bronze', kind: 'dual', dmg: 27, rate: 4.4, mag: 12, reload: 1.55, spread: .5, recoil: [.75, .22], fall: [22, 48], auto: false }),
     range: 18, bio: 'Venceu trinta e dois duelos e perdeu o único que importava. Procura o homem que comprou a morte de seu irmão com uma moeda de Aetherium.',
     pers: 'Calmo, irônico, cavalheiro até o primeiro tiro.', strong: 'Dano sustentado preciso; ótimo em 1x1.', weak: 'Sem controle de grupo; sofre contra tanques com escudo.', syn: ['crow', 'aurora'], counter: ['atlas', 'nyx'], look: { cloth: 0x5a2e22, cloth2: 0x8c3b2a, metal: 0xc9963f, skin: 0xc98f66, hair: 0x2b1b14 },
@@ -18,7 +18,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'vera', name: 'Vera', title: 'A Engenheira', role: 'especialista', cls: 'Especialista', diff: 2, hp: 610, armor: 10, spirit: 10, speed: 6.2, regen: 2, stamina: 3,
+    id: 'vera', rate: [2, 3, 2, 3, 4], name: 'Vera', title: 'A Engenheira', role: 'especialista', cls: 'Especialista', diff: 3, hp: 610, armor: 10, spirit: 10, speed: 6.2, regen: 2, stamina: 3,
     weapon: W({ name: 'Rifle Pneumático', kind: 'rifle', type: 'projectile', speed: 95, dmg: 24, rate: 5, mag: 24, reload: 1.9, spread: .6, recoil: [.35, .15], fall: [28, 60], pr: .09 }),
     range: 24, bio: 'Construiu a primeira bomba de Aetherium de Solária aos dezesseis anos. Desmontou-a aos dezessete, quando viu para que servia.',
     pers: 'Acelerada, sarcástica, fala com as próprias máquinas.', strong: 'Controle de território e defesa de estruturas.', weak: 'Lenta para reposicionar suas construções.', syn: ['atlas', 'magnus'], counter: ['brutus', 'kai'], look: { cloth: 0x2f6266, cloth2: 0xc98a3a, metal: 0xb0753a, skin: 0xe0ab82, hair: 0xa1431f },
@@ -31,7 +31,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'atlas', name: 'Atlas', title: 'A Fortaleza', role: 'tanque', cls: 'Tanque', diff: 1, hp: 900, armor: 29, spirit: 16, speed: 5.9, regen: 3.4, stamina: 3,
+    id: 'atlas', rate: [1, 3, 5, 4, 4], name: 'Atlas', title: 'A Fortaleza', role: 'tanque', cls: 'Tanque', diff: 2, hp: 900, armor: 29, spirit: 16, speed: 5.9, regen: 3.4, stamina: 3,
     weapon: W({ name: 'Escopeta Industrial', kind: 'shotgun', dmg: 11, pellets: 9, rate: 1.35, mag: 6, reload: 2.2, spread: 3.6, moveSpread: .6, aimSpread: 2.6, bloom: .4, recoil: [2.2, .5], fall: [9, 24], fallMin: .2, head: 1.5, auto: false }),
     range: 9, bio: 'Operário que segurou sozinho o teto da Mina 7 por dois dias. A armadura veio depois; a coluna de aço, também.',
     pers: 'Gentil, lento para falar, impossível de mover.', strong: 'Inicia lutas e protege aliados.', weak: 'Alcance curto; vulnerável a perfuração de armadura.', syn: ['elias', 'rex'], counter: ['brutus', 'rose'], look: { cloth: 0x7a4a2a, cloth2: 0x3a4a4c, metal: 0x8a939a, skin: 0x8a5a3c, hair: 0x1c1512 },
@@ -44,7 +44,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'luna', name: 'Luna', title: 'A Fantasma', role: 'assassino', cls: 'Assassina', diff: 3, hp: 560, armor: 6, spirit: 10, speed: 6.9, regen: 2, stamina: 4,
+    id: 'luna', rate: [5, 4, 1, 1, 2], name: 'Luna', title: 'A Fantasma', role: 'assassino', cls: 'Assassina', diff: 4, hp: 610, armor: 6, spirit: 10, speed: 6.9, regen: 2, stamina: 4,
     weapon: W({ name: 'Sussurro & Adagas', kind: 'pistol', dmg: 24, rate: 4.8, mag: 14, reload: 1.35, spread: .7, recoil: [.55, .2], fall: [16, 36], silent: true }),
     range: 9, meleeMult: 1.5, bio: 'Morreu no incêndio de Véu Alto. O Aetherium discordou.', pers: 'Fala pouco e baixo; acha graça de coisas erradas.', strong: 'Elimina alvos isolados e some.', weak: 'Frágil; revelação e controle a anulam.', syn: ['iris', 'crow'], counter: ['crow', 'rose'], look: { cloth: 0x2a2140, cloth2: 0x6a4a8e, metal: 0x9fa8c0, skin: 0xd9c0b8, hair: 0xe6e2f0 },
     passive: { name: 'Passo Oculto', desc: 'Ataques pelas costas causam 22% mais dano.', per: .22 },
@@ -56,7 +56,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'elias', name: 'Elias', title: 'O Médico', role: 'suporte', cls: 'Suporte', diff: 1, hp: 600, armor: 8, spirit: 16, speed: 6.3, regen: 2.6, stamina: 3,
+    id: 'elias', rate: [2, 2, 2, 1, 5], name: 'Elias', title: 'O Médico', role: 'suporte', cls: 'Suporte', diff: 2, hp: 600, armor: 8, spirit: 16, speed: 6.3, regen: 2.6, stamina: 3,
     weapon: W({ name: 'Rifle Alquímico', kind: 'rifle', type: 'projectile', speed: 80, dmg: 26, rate: 3.6, mag: 18, reload: 1.8, spread: .5, recoil: [.4, .15], fall: [28, 60], pr: .1 }),
     range: 22, bio: 'Cirurgião de guerra dos dois lados. Guarda uma lista com cada nome que não conseguiu salvar.', pers: 'Paciente, seco, prático.', strong: 'Sustento constante e ressurreição.', weak: 'Baixo dano; canalizações interrompíveis.', syn: ['atlas', 'dante'], counter: ['luna', 'kai'], look: { cloth: 0xd9cdb4, cloth2: 0x3f7375, metal: 0xb08a4a, skin: 0x9c6b48, hair: 0x4a4440 },
     passive: { name: 'Juramento', desc: 'Curas são 25% mais fortes em aliados com menos de 35% de vida.', per: .25 },
@@ -68,7 +68,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'rose', name: 'Rose', title: 'A Caçadora', role: 'atirador', cls: 'Atiradora de Precisão', diff: 3, hp: 560, armor: 6, spirit: 6, speed: 6.2, regen: 2, stamina: 3,
+    id: 'rose', rate: [2, 5, 1, 2, 2], name: 'Rose', title: 'A Caçadora', role: 'atirador', cls: 'Atiradora de Precisão', diff: 4, hp: 600, armor: 6, spirit: 6, speed: 6.2, regen: 2, stamina: 3,
     weapon: W({ name: 'Viúva Longa', kind: 'sniper', dmg: 92, rate: .95, mag: 5, reload: 2.5, spread: 2.2, moveSpread: 2.2, airSpread: 3, aimSpread: .05, bloom: 1.2, recoil: [3, .5], fall: [70, 120], fallMin: .8, head: 1.75, auto: false, zoom: 3.2 }),
     range: 42, bio: 'Filha de caçadores do Ermo. Rastreia a fera solar que levou a mãe — e quem pagou para soltá-la.', pers: 'Metódica, impaciente com barulho.', strong: 'Alcance extremo e punição de erros.', weak: 'Vulnerável a curta distância.', syn: ['crow', 'magnus'], counter: ['luna', 'kai'], look: { cloth: 0x5c6b45, cloth2: 0x7c3b30, metal: 0x6b5a48, skin: 0xd8a077, hair: 0x8c2f1c },
     passive: { name: 'Olho de Falcão', desc: 'Dano da arma aumenta com a distância: até +22% a 60 m.', per: .22 },
@@ -80,7 +80,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'brutus', name: 'Brutus', title: 'O Demolidor', role: 'tanque', cls: 'Tanque Ofensivo', diff: 2, hp: 800, armor: 22, spirit: 10, speed: 5.9, regen: 3, stamina: 3,
+    id: 'brutus', rate: [2, 4, 4, 2, 2], name: 'Brutus', title: 'O Demolidor', role: 'tanque', cls: 'Tanque Ofensivo', diff: 3, hp: 800, armor: 22, spirit: 10, speed: 5.9, regen: 3, stamina: 3,
     weapon: W({ name: 'Canhão “Dona Berta”', kind: 'cannon', type: 'projectile', speed: 46, grav: 7, dmg: 62, rate: 1.15, mag: 5, reload: 2.6, spread: .8, recoil: [2.4, .5], splash: 3.2, fall: [60, 90], head: 1, auto: true, pr: .22 }),
     range: 18, bio: 'Demoliu metade de Porto Cinza por contrato, e a outra metade porque o contratante não pagou.', pers: 'Barulhento, riso fácil, ótimo cozinheiro.', strong: 'Dano em área, cobertura e estruturas.', weak: 'Projéteis lentos; fraco contra alvos móveis.', syn: ['atlas', 'nyx'], counter: ['kai', 'rose'], look: { cloth: 0x6b3a22, cloth2: 0xb5522e, metal: 0x4f5358, skin: 0xb87a55, hair: 0x5a2a16 },
     passive: { name: 'Estilhaços', desc: 'Explosões reduzem a armadura do alvo em 4 por 5 s (até 5x) e causam 20% mais dano a estruturas.', per: 4, max: 5 },
@@ -92,7 +92,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'nyx', name: 'Nyx', title: 'A Alquimista', role: 'controle', cls: 'Controle', diff: 2, hp: 590, armor: 8, spirit: 14, speed: 6.2, regen: 2.2, stamina: 3,
+    id: 'nyx', rate: [2, 4, 2, 4, 3], name: 'Nyx', title: 'A Alquimista', role: 'controle', cls: 'Controle', diff: 3, hp: 590, armor: 8, spirit: 14, speed: 6.2, regen: 2.2, stamina: 3,
     weapon: W({ name: 'Borrifador de Vitríolo', kind: 'launcher', type: 'projectile', speed: 52, grav: 3, dmg: 21, rate: 3.4, mag: 16, reload: 1.8, spread: 1, recoil: [.6, .2], fall: [30, 50], head: 1.5, dt: 'aet', dot: 10, pr: .15 }),
     range: 17, bio: 'Boticária banida que descobriu que o Aetherium evapora — e o que acontece com quem o respira.', pers: 'Curiosa, poética, moralmente flexível.', strong: 'Nega áreas e combina substâncias.', weak: 'Pouca mobilidade.', syn: ['brutus', 'iris'], counter: ['kai', 'otto'], look: { cloth: 0x3f4a2d, cloth2: 0x5b2a5e, metal: 0x7f9a4a, skin: 0xb98a6a, hair: 0x20301c },
     passive: { name: 'Catálise', desc: 'Inimigos afetados por duas substâncias diferentes sofrem uma reação de dano a cada 3 s.', dmg: 45, ap: .4 },
@@ -104,8 +104,8 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'dante', name: 'Dante', title: 'O Forasteiro', role: 'duelista', cls: 'Duelista', diff: 2, hp: 720, armor: 18, spirit: 10, speed: 6.5, regen: 2.8, stamina: 3,
-    weapon: W({ name: 'Cano Serrado', kind: 'sawed', dmg: 14, pellets: 8, rate: 1.9, mag: 4, reload: 1.7, spread: 4.2, moveSpread: .4, aimSpread: 3.2, bloom: .2, recoil: [2.4, .6], fall: [7, 19], fallMin: .15, head: 1.5, auto: false }),
+    id: 'dante', rate: [3, 5, 3, 3, 1], name: 'Dante', title: 'O Forasteiro', role: 'duelista', cls: 'Duelista', diff: 3, hp: 720, armor: 18, spirit: 10, speed: 6.5, regen: 2.8, stamina: 3,
+    weapon: W({ name: 'Cano Serrado', kind: 'sawed', dmg: 13, pellets: 8, rate: 1.9, mag: 4, reload: 1.7, spread: 4.2, moveSpread: .4, aimSpread: 3.2, bloom: .2, recoil: [2.4, .6], fall: [7, 19], fallMin: .15, head: 1.5, auto: false }),
     range: 7, meleeMult: 1.45, bio: 'Chegou sem nome em doze cidades. Em onze, a cidade trocou de nome depois.', pers: 'Provocador, leal a quem luta ao lado dele.', strong: 'Combate corpo a corpo e sustento por agressão.', weak: 'Precisa alcançar o alvo.', syn: ['elias', 'atlas'], counter: ['rose', 'nyx'], look: { cloth: 0x231d1f, cloth2: 0x8c1f2b, metal: 0x757b80, skin: 0xc58a63, hair: 0x15100f },
     passive: { name: 'Sangue Quente', desc: 'Roubo de vida de 6%, subindo até 18% conforme perde vida.', base: .06, max: .18 },
     abilities: [
@@ -116,7 +116,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'aurora', name: 'Aurora', title: 'A Sacerdotisa Solar', role: 'suporte', cls: 'Suporte Defensivo', diff: 1, hp: 620, armor: 10, spirit: 19, speed: 6.2, regen: 2.4, stamina: 3,
+    id: 'aurora', rate: [2, 3, 2, 2, 5], name: 'Aurora', title: 'A Sacerdotisa Solar', role: 'suporte', cls: 'Suporte Defensivo', diff: 2, hp: 620, armor: 10, spirit: 19, speed: 6.2, regen: 2.4, stamina: 3,
     weapon: W({ name: 'Cetro da Alvorada', kind: 'staff', type: 'projectile', speed: 60, dmg: 34, rate: 2.7, mag: 14, reload: 1.7, spread: .4, recoil: [.4, .1], fall: [30, 55], head: 1.5, dt: 'aet', pr: .16 }),
     range: 20, bio: 'Última do coro que cantava para o Sol inteiro. Agora canta para os pedaços.', pers: 'Serena, firme, humor inesperado.', strong: 'Escudos, purificação e proteção coletiva.', weak: 'Dano pessoal baixo.', syn: ['silas', 'rex'], counter: ['nyx', 'dante'], look: { cloth: 0xe6d3a8, cloth2: 0xd08a2c, metal: 0xe7b94f, skin: 0x7a4e35, hair: 0xf0d48a },
     passive: { name: 'Luz Partilhada', desc: 'Escudos concedidos também curam 20% do valor.', per: .2 },
@@ -128,7 +128,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'crow', name: 'Crow', title: 'O Corvo', role: 'recon', cls: 'Reconhecimento', diff: 2, hp: 590, armor: 8, spirit: 10, speed: 6.5, regen: 2.2, stamina: 3,
+    id: 'crow', rate: [3, 3, 2, 2, 5], name: 'Crow', title: 'O Corvo', role: 'recon', cls: 'Reconhecimento', diff: 3, hp: 620, armor: 8, spirit: 10, speed: 6.5, regen: 2.2, stamina: 3,
     weapon: W({ name: 'Bico Silencioso', kind: 'carbine', dmg: 17, rate: 6.6, mag: 27, reload: 1.8, burst: 3, spread: .55, recoil: [.4, .2], fall: [28, 58], silent: true }),
     range: 24, bio: 'Vende segredos a quem pagar. O mais caro é o próprio nome.', pers: 'Observador, seco, sempre um passo à frente.', strong: 'Informação e controle de emboscadas.', weak: 'Pouco impacto direto em lutas.', syn: ['rose', 'silas'], counter: ['atlas', 'dante'], look: { cloth: 0x1f242b, cloth2: 0x36505a, metal: 0x8a7a4a, skin: 0xcaa07f, hair: 0x0f0f12 },
     passive: { name: 'Olhar Marcado', desc: 'Inimigos feridos por Crow ficam revelados por 2,5 s.', dur: 2.5 },
@@ -140,7 +140,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'kai', name: 'Kai', title: 'O Nômade', role: 'assassino', cls: 'Assassino Móvel', diff: 3, hp: 590, armor: 10, spirit: 10, speed: 7.0, regen: 2.4, stamina: 4,
+    id: 'kai', rate: [5, 4, 2, 2, 1], name: 'Kai', title: 'O Nômade', role: 'assassino', cls: 'Assassino Móvel', diff: 4, hp: 590, armor: 10, spirit: 10, speed: 7.0, regen: 2.4, stamina: 4,
     weapon: W({ name: 'Lâminas do Vento', kind: 'blades', type: 'projectile', speed: 62, dmg: 30, rate: 3.4, mag: 12, reload: 1.2, spread: .6, recoil: [.3, .1], fall: [18, 34], head: 1.55, pr: .14 }),
     range: 10, meleeMult: 1.5, bio: 'Atravessa o deserto a pé uma vez por ano, só para provar que o deserto não mudou de ideia.', pers: 'Leve, competitivo, nunca fica parado.', strong: 'Mobilidade vertical e ataques aéreos.', weak: 'Punido por controle de grupo.', syn: ['magnus', 'otto'], counter: ['nyx', 'atlas'], look: { cloth: 0x2f6f73, cloth2: 0xd0a35c, metal: 0xbfc7c9, skin: 0xa8714a, hair: 0x2a1a12 },
     passive: { name: 'Filho do Vento', desc: 'Atacar após um salto especial ou no ar causa 18% mais dano; stamina recupera 25% mais rápido.', per: .18 },
@@ -152,7 +152,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'magnus', name: 'Magnus', title: 'O Ferreiro', role: 'tanque', cls: 'Tanque de Suporte', diff: 1, hp: 860, armor: 26, spirit: 16, speed: 6.0, regen: 3.2, stamina: 3,
+    id: 'magnus', rate: [2, 3, 5, 3, 4], name: 'Magnus', title: 'O Ferreiro', role: 'tanque', cls: 'Tanque de Suporte', diff: 2, hp: 860, armor: 26, spirit: 16, speed: 6.0, regen: 3.2, stamina: 3,
     weapon: W({ name: 'Martelo a Vapor', kind: 'hammer', type: 'melee', dmg: 66, rate: 1.35, mag: 0, reload: 0, reach: 3.9, arc: 1.0, spread: 0, recoil: [0, 0], fall: [90, 99], head: 1, throwDmg: 58, throwCd: 3.2 }),
     range: 4, bio: 'Forjou metade das armas desta guerra. Veio buscar todas de volta.', pers: 'Orgulhoso, paternal, impaciente com armas sujas.', strong: 'Fortalece aliados e segura a linha de frente.', weak: 'Dificuldade contra alvos distantes.', syn: ['rex', 'kai'], counter: ['rose', 'brutus'], look: { cloth: 0x4a3326, cloth2: 0xb0642c, metal: 0x9a8a78, skin: 0xb77950, hair: 0xb04a1e },
     passive: { name: 'Têmpera', desc: 'Aliados a até 14 m recebem 8 de armadura.', per: 8, r: 14 },
@@ -164,7 +164,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'iris', name: 'Iris', title: 'A Cartomante', role: 'controle', cls: 'Maga de Controle', diff: 3, hp: 580, armor: 6, spirit: 16, speed: 6.3, regen: 2.2, stamina: 3,
+    id: 'iris', rate: [2, 3, 2, 5, 3], name: 'Iris', title: 'A Cartomante', role: 'controle', cls: 'Maga de Controle', diff: 4, hp: 580, armor: 6, spirit: 16, speed: 6.3, regen: 2.2, stamina: 3,
     weapon: W({ name: 'Baralho Encantado', kind: 'cards', type: 'projectile', speed: 58, dmg: 15, pellets: 3, rate: 2.5, mag: 15, reload: 1.5, spread: 1.5, moveSpread: .5, recoil: [.3, .1], fall: [26, 46], head: 1.5, dt: 'aet', pr: .13 }),
     range: 17, bio: 'Leu o próprio futuro uma vez. Desde então joga para mudá-lo.', pers: 'Teatral, enigmática, péssima perdedora.', strong: 'Reposiciona lutas inteiras.', weak: 'Depende de tempo e leitura.', syn: ['luna', 'nyx'], counter: ['silas', 'crow'], look: { cloth: 0x4b1f52, cloth2: 0xc79a3a, metal: 0xd8b04c, skin: 0xe2b896, hair: 0x5e2470 },
     passive: { name: 'Destino Selado', desc: 'Cada 5º acerto de carta no mesmo alvo causa 35 de dano extra e o enfraquece em 12%.', n: 5, dmg: 35, ap: .35, weak: .12 },
@@ -176,7 +176,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'rex', name: 'Rex', title: 'O Mercenário', role: 'atirador', cls: 'Atirador Sustentado', diff: 1, hp: 680, armor: 14, spirit: 8, speed: 5.9, regen: 2.4, stamina: 3,
+    id: 'rex', rate: [1, 5, 3, 2, 2], name: 'Rex', title: 'O Mercenário', role: 'atirador', cls: 'Atirador Sustentado', diff: 2, hp: 680, armor: 14, spirit: 8, speed: 5.9, regen: 2.4, stamina: 3,
     weapon: W({ name: 'Moedora Mk. IV', kind: 'lmg', dmg: 12.5, rate: 10, mag: 80, reload: 3.1, spread: 1.5, moveSpread: 1.4, aimSpread: 1.0, bloom: -.02, recoil: [.28, .2], fall: [24, 52], head: 1.5 }),
     range: 22, bio: 'Cobra por hora, mas nunca abandonou um contrato. Nem um amigo.', pers: 'Direto, bem-humorado, conta balas em voz alta.', strong: 'Pressão contínua e destruição de tropas.', weak: 'Imóvel ao extrair o máximo da arma.', syn: ['magnus', 'aurora'], counter: ['rose', 'luna'], look: { cloth: 0x556048, cloth2: 0x8a5a2f, metal: 0x5a6064, skin: 0xd09a72, hair: 0x7a6a50 },
     passive: { name: 'Cano Quente', desc: 'Disparo contínuo aumenta a cadência em até 22%.', per: .22 },
@@ -188,7 +188,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'otto', name: 'Otto', title: 'O Relojoeiro', role: 'especialista', cls: 'Especialista Temporal', diff: 3, hp: 590, armor: 8, spirit: 14, speed: 6.3, regen: 2.2, stamina: 3,
+    id: 'otto', rate: [3, 3, 2, 4, 4], name: 'Otto', title: 'O Relojoeiro', role: 'especialista', cls: 'Especialista Temporal', diff: 4, hp: 590, armor: 8, spirit: 14, speed: 6.3, regen: 2.2, stamina: 3,
     weapon: W({ name: 'Pistola de Engrenagens', kind: 'pistol', dmg: 31, rate: 3.4, mag: 12, reload: 1.6, spread: .5, recoil: [.7, .2], fall: [24, 50] }),
     range: 19, bio: 'Consertou o relógio da torre de Solária três vezes. Na terceira, o relógio agradeceu.', pers: 'Distraído, cortês, responde antes da pergunta.', strong: 'Sobrevivência e controle de ritmo.', weak: 'Dano explosivo antes do retorno.', syn: ['kai', 'dante'], counter: ['silas', 'rose'], look: { cloth: 0x3b2f4a, cloth2: 0xa8763e, metal: 0xd6a94a, skin: 0xe6bd98, hair: 0xb9b2a6 },
     passive: { name: 'Segundo Emprestado', desc: 'Usar uma habilidade reduz a recarga das demais em 1,2 s.', per: 1.2 },
@@ -198,6 +198,24 @@ export const AGENTS = [
       { id: 'hasten', name: 'Dar Corda', desc: 'Acelera um aliado (e Otto) e reduz suas recargas.', cd: [20, 19, 18, 16], haste: .22, cdr: [1.5, 2, 2.5, 3], dur: 4.5, range: 30, ai: { use: 'buff', range: 28, ally: true } },
       { id: 'rewind', name: 'Retrocesso', desc: 'Retorna à posição de 4 s atrás e recupera parte da vida que possuía.', cd: [100, 88, 75], frac: [.6, .75, .9], ai: { use: 'rewind', range: 99, self: true } },
     ],
+  },
+  {
+    // Escala: a proposta original usa duelistas de 1.000 de vida; os daqui têm ~680. Vida e dano ×0,68; tempos, distâncias e ângulos são os originais.
+    id: 'kdoze', rate: [5, 4, 2, 4, 3], name: 'Kdoze', title: 'A Ladra de Distâncias', role: 'assassino', cls: 'Duelista / Assassina', diff: 5, age: 23, hp: 580, armor: 7, spirit: 9, speed: 6.7, regen: 2.2, stamina: 3,
+    weapon: W({ name: 'Bitola 12', kind: 'lever', dmg: 10.5, pellets: 12, rate: 1.25, mag: 6, reload: .45, shell: true, spread: 3.7, moveSpread: .45, airSpread: .8, aimSpread: 2.7, bloom: .2, recoil: [2.3, .5], fall: [8, 28], fallMin: .1, maxR: 28, head: 1.5, auto: false, dt: 'aet' }),
+    range: 8, traits: { isolado: 12, tanque: -13, altura: 1.3, cobertura: 9, recurso: 1, avanco: 1, tiroMax: 13 },
+    bio: 'Encontrada criança nos destroços da Estação K-12, onde uma cidade inteira desapareceu: prédios do tamanho de moedas, uma locomotiva imóvel no céu. No centro, ela brincava com duas esferas de luz. Uma atraía. A outra afastava. Kdoze não controla a gravidade: ela altera a distância entre as coisas. E há uma pergunta que nunca responde — aquilo foi mesmo um acidente?',
+    quote: 'Eu estava bem aqui. Foi o ‘aqui’ que mudou.', pers: 'Debochada, provocadora e autoconfiante.', strong: 'Mobilidade vertical, controle de espaço e explosão de perto.', weak: 'Frágil, depende de proximidade e fica exposta quando erra. A defesa espacial não cobre as costas nem golpes corpo a corpo.', syn: ['elias', 'aurora', 'brutus', 'iris'], counter: ['rose', 'crow', 'nyx', 'atlas', 'dante'], look: { cloth: 0x260b40, cloth2: 0x141019, metal: 0xbab4c4, skin: 0xffeee9, hair: 0xffffff },
+    passive: { name: 'Passo Impossível', desc: 'Acertar uma habilidade ofensiva em um agente carrega a próxima esquiva (4 s): não gasta stamina, vai 40% mais longe, funciona no ar e deixa uma imagem residual. Recarga interna de 8 s. Não atravessa paredes nem concede imunidade.', dur: 4, icd: 8, dist: 1.4 },
+    abilities: [
+      { id: 'singularity', name: 'Singularidade', desc: 'Esfera azul-violeta que, após 0,7 s, comprime o espaço e puxa os inimigos próximos até 2,5 m para o centro. Quem é puxado ainda pode atirar e usar mobilidade. Use a Ruptura durante a formação para criar o Paradoxo Violeta.', cd: [13, 12.5, 12, 11], dmg: [52, 80, 110, 145], ap: .5, range: 22, r: 4.5, pull: 2.5, prep: .7, ground: true, ai: { use: 'space', range: 21, los: true } },
+      { id: 'rupture', name: 'Ruptura', desc: 'Explosão carmesim de repulsão: arremessa inimigos 3,5 m e lança Kdoze 4 m na direção oposta à mira. Mire no chão para saltar grandes alturas.', cd: [11, 10.5, 10, 9], dmg: [75, 105, 140, 180], ap: .55, range: 9, push: 3.5, self: 4, ai: { use: 'space', range: 8 },
+        // Paradoxo Violeta: Ruptura durante a formação da Singularidade. Consome as duas.
+        fuse: { name: 'Paradoxo Violeta', dmg: [160, 215, 275, 340], ap: .85, range: 32, width: 1.3, prep: .65, lock: .22, speed: 38, loss: .25 } },
+      { id: 'zero', name: 'Entre o Zero e o Um', desc: 'Camada de distorção frontal (150°) por até 1,2 s: projéteis e tiros param no ar até o limite de absorção; o excedente atravessa. Kdoze anda 20% mais devagar e não pode atacar. Use de novo para encerrar antes. Não protege as costas, nem de golpes corpo a corpo, nem de áreas no chão.', cd: [22, 21, 20, 18], absorb: [150, 200, 255, 315], ap: .5, dur: 1.2, arc: 150, slow: .2, k: 'absorb', ai: { use: 'space', range: 40 } },
+      { id: 'dimension', name: 'A Décima Segunda Dimensão', desc: 'Após 1,2 s de preparação (interrompível), abre uma região de 9 m por 5 s: inimigos 25% mais lentos, Kdoze 20% mais rápida e com 30% mais recuperação de stamina. Com ela e o alvo dentro, a Bitola 12 tem metade da dispersão e não perde dano com a distância. Eliminar Kdoze encerra a dimensão.', cd: [125, 112, 100], r: 9, dur: 5, prep: 1.2, slow: .25, haste: .2, stam: .3, spread: .5, ai: { use: 'space', range: 12 } },
+    ],
+    combos: [['Eclipse', '1 → disparo → 2', 'Atrair, causar dano e afastar'], ['Salto dimensional', 'Pulo → 2 no chão → esquiva', 'Alcançar plataformas'], ['Paradoxo', '1 + 2', 'Dano concentrado a distância'], ['Intocável', '3 → cancelar → disparo', 'Bloquear e contra-atacar'], ['Predadora', '1 → esquiva → disparo', 'Aproximação agressiva'], ['Colapso', '4 → 1 → disparo → 2', 'Dominar uma região'], ['Desaparecimento', '2 → esquiva → salto duplo', 'Fuga emergencial'], ['Execução violeta', '4 → disparo → 1 + 2', 'Finalizar alvo vulnerável']],
   },
 ];
 export const AGENT = Object.fromEntries(AGENTS.map(a => [a.id, a]));
