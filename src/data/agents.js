@@ -24,7 +24,7 @@ export const AGENTS = [
     pers: 'Acelerada, sarcástica, fala com as próprias máquinas.', strong: 'Controle de território e defesa de estruturas.', weak: 'Lenta para reposicionar suas construções.', syn: ['atlas', 'magnus'], counter: ['brutus', 'kai'], look: { cloth: 0x2f6266, cloth2: 0xc98a3a, metal: 0xb0753a, skin: 0xe0ab82, hair: 0xa1431f },
     passive: { name: 'Sucata Viva', desc: 'Eliminações próximas geram sucata: cada uma reduz a recarga das construções em 1 s.', per: 1 },
     abilities: [
-      { id: 'turret', name: 'Torreta Vaporosa', desc: 'Monta uma torreta automática que atira em inimigos visíveis.', cd: [24, 22, 20, 18], hp: [260, 360, 480, 640], dmg: [9, 13, 17, 22], ap: .06, dur: 32, range: 9, ground: true, max: 2, ai: { use: 'zone', range: 24, self: true } },
+      { id: 'turret', name: 'Torreta Vaporosa', desc: 'Monta uma torreta automática que atira em inimigos visíveis.', cd: [24, 22, 20, 18], hp: [260, 360, 480, 640], dmg: [8, 12, 15.5, 20], ap: .06, dur: 32, range: 9, ground: true, max: 2, ai: { use: 'zone', range: 24, self: true } },
       { id: 'magmine', name: 'Mina Magnética', desc: 'Mina invisível que puxa os inimigos e explode.', cd: [16, 15, 14, 12], dmg: [80, 120, 165, 215], ap: .8, r: 5, dur: 60, range: 14, ground: true, max: 3, ai: { use: 'trap', range: 14, chase: true } },
       { id: 'drone', name: 'Drone de Reparo', desc: 'Drone que orbita e cura aliados e construções próximos.', cd: [22, 21, 20, 18], hps: [16, 23, 31, 40], ap: .14, dur: 8, r: 11, ai: { use: 'heal', self: true } },
       { id: 'mecha', name: 'Colosso Portátil', desc: 'Entra em um mecha: casco blindado, metralhadora giratória e pisão.', cd: [140, 125, 110], hull: [900, 1350, 1900], dmg: [15, 20, 26], ap: .08, dur: 15, ai: { use: 'burst', range: 26, self: true } },
@@ -39,7 +39,7 @@ export const AGENTS = [
     abilities: [
       { id: 'shield', name: 'Escudo Frontal', desc: 'Ergue um escudo que bloqueia disparos vindos da frente.', cd: [16, 15, 14, 13], hp: [350, 500, 680, 900], ap: 1.2, dur: 5, ai: { use: 'defense', range: 26 } },
       { id: 'charge', name: 'Investida', desc: 'Avança em linha reta, arrastando o primeiro inimigo. Atordoa contra paredes.', cd: [15, 14, 13, 11], dmg: [70, 105, 140, 180], ap: .6, dist: 15, stun: 1.0, ai: { use: 'engage', range: 14, los: true } },
-      { id: 'shock', name: 'Onda de Impacto', desc: 'Golpeia o chão: dano e lentidão em cone.', cd: [10, 9.5, 9, 8], dmg: [80, 120, 160, 210], ap: .8, r: 10, slow: .35, dur: 2.2, ai: { use: 'aoe', range: 9 } },
+      { id: 'shock', name: 'Onda de Impacto', desc: 'Golpeia o chão: dano e lentidão em cone.', cd: [10, 9.5, 9, 8], dmg: [72, 108, 145, 190], ap: .8, r: 10, slow: .35, dur: 2.2, ai: { use: 'aoe', range: 9 } },
       { id: 'fortress', name: 'Última Muralha', desc: 'Ergue uma fortaleza circular temporária: aliados dentro recebem 30% menos dano.', cd: [130, 118, 105], hp: [900, 1300, 1800], r: 6.5, dur: 9, resist: .3, ai: { use: 'teamdef', range: 14, self: true } },
     ],
   },
@@ -68,8 +68,8 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'rose', rate: [2, 5, 1, 2, 2], name: 'Rose', title: 'A Caçadora', role: 'atirador', cls: 'Atiradora de Precisão', diff: 4, hp: 600, armor: 6, spirit: 6, speed: 6.2, regen: 2, stamina: 3,
-    weapon: W({ name: 'Viúva Longa', kind: 'sniper', dmg: 96, rate: .95, mag: 5, reload: 2.5, spread: 2.2, moveSpread: 2.2, airSpread: 3, aimSpread: .05, bloom: 1.2, recoil: [3, .5], fall: [70, 120], fallMin: .8, head: 1.75, auto: false, zoom: 3.2 }),
+    id: 'rose', rate: [2, 5, 1, 2, 2], name: 'Rose', title: 'A Caçadora', role: 'atirador', cls: 'Atiradora de Precisão', diff: 4, hp: 630, armor: 6, spirit: 6, speed: 6.2, regen: 2, stamina: 3,
+    weapon: W({ name: 'Viúva Longa', kind: 'sniper', dmg: 108, rate: 1, mag: 5, reload: 2.5, spread: 2.2, moveSpread: 2.2, airSpread: 3, aimSpread: .05, bloom: 1.2, recoil: [3, .5], fall: [70, 120], fallMin: .8, head: 1.75, auto: false, zoom: 3.2 }),
     range: 42, bio: 'Filha de caçadores do Ermo. Rastreia a fera solar que levou a mãe — e quem pagou para soltá-la.', pers: 'Metódica, impaciente com barulho.', strong: 'Alcance extremo e punição de erros.', weak: 'Vulnerável a curta distância.', syn: ['crow', 'magnus'], counter: ['luna', 'kai'], look: { cloth: 0x5c6b45, cloth2: 0x7c3b30, metal: 0x6b5a48, skin: 0xd8a077, hair: 0x8c2f1c },
     passive: { name: 'Olho de Falcão', desc: 'Dano da arma aumenta com a distância: até +22% a 60 m.', per: .22 },
     abilities: [
@@ -104,7 +104,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'dante', rate: [3, 5, 3, 3, 1], name: 'Dante', title: 'O Forasteiro', role: 'duelista', cls: 'Duelista', diff: 3, hp: 720, armor: 18, spirit: 10, speed: 6.5, regen: 2.8, stamina: 3,
+    id: 'dante', rate: [3, 5, 3, 3, 1], name: 'Dante', title: 'O Forasteiro', role: 'duelista', cls: 'Duelista', diff: 3, hp: 695, armor: 15, spirit: 10, speed: 6.5, regen: 2.8, stamina: 3,
     weapon: W({ name: 'Cano Serrado', kind: 'sawed', dmg: 13, pellets: 8, rate: 1.9, mag: 4, reload: 1.7, spread: 4.2, moveSpread: .4, aimSpread: 3.2, bloom: .2, recoil: [2.4, .6], fall: [7, 19], fallMin: .15, head: 1.5, auto: false }),
     range: 7, meleeMult: 1.45, bio: 'Chegou sem nome em doze cidades. Em onze, a cidade trocou de nome depois.', pers: 'Provocador, leal a quem luta ao lado dele.', strong: 'Combate corpo a corpo e sustento por agressão.', weak: 'Precisa alcançar o alvo.', syn: ['elias', 'atlas'], counter: ['rose', 'nyx'], look: { cloth: 0x231d1f, cloth2: 0x8c1f2b, metal: 0x757b80, skin: 0xc58a63, hair: 0x15100f },
     passive: { name: 'Sangue Quente', desc: 'Roubo de vida de 6%, subindo até 18% conforme perde vida.', base: .06, max: .18 },
@@ -201,18 +201,18 @@ export const AGENTS = [
   },
   {
     // Escala: a proposta original usa duelistas de 1.000 de vida; os daqui têm ~680. Vida e dano ×0,68; tempos, distâncias e ângulos são os originais.
-    id: 'kdoze', rate: [5, 4, 2, 4, 3], name: 'Kdoze', title: 'A Ladra de Distâncias', role: 'assassino', cls: 'Duelista / Assassina', diff: 5, age: 23, hp: 600, armor: 7, spirit: 9, speed: 6.7, regen: 2.2, stamina: 3,
-    weapon: W({ name: 'Bitola 12', kind: 'lever', dmg: 10.5, pellets: 12, rate: 1.25, mag: 6, reload: .45, shell: true, spread: 3.7, moveSpread: .45, airSpread: .8, aimSpread: 2.7, bloom: .2, recoil: [2.3, .5], fall: [8, 28], fallMin: .1, maxR: 28, head: 1.5, auto: false, dt: 'aet' }),
+    id: 'kdoze', rate: [5, 4, 2, 4, 3], name: 'Kdoze', title: 'A Ladra de Distâncias', role: 'assassino', cls: 'Duelista / Assassina', diff: 5, age: 23, hp: 650, armor: 11, spirit: 9, speed: 6.7, regen: 2.2, stamina: 3,
+    weapon: W({ name: 'Bitola 12', kind: 'lever', dmg: 13, pellets: 12, rate: 1.25, mag: 6, reload: .45, shell: true, spread: 3.7, moveSpread: .45, airSpread: .8, aimSpread: 2.7, bloom: .2, recoil: [2.3, .5], fall: [8, 28], fallMin: .1, maxR: 28, head: 1.5, auto: false, dt: 'aet' }),
     range: 8, traits: { isolado: 12, tanque: -13, altura: 1.3, cobertura: 9, recurso: 1, avanco: 1, tiroMax: 13 },
     bio: 'Encontrada criança nos destroços da Estação K-12, onde uma cidade inteira desapareceu: prédios do tamanho de moedas, uma locomotiva imóvel no céu. No centro, ela brincava com duas esferas de luz. Uma atraía. A outra afastava. Kdoze não controla a gravidade: ela altera a distância entre as coisas. E há uma pergunta que nunca responde — aquilo foi mesmo um acidente?',
     quote: 'Eu estava bem aqui. Foi o ‘aqui’ que mudou.', pers: 'Debochada, provocadora e autoconfiante.', strong: 'Mobilidade vertical, controle de espaço e explosão de perto.', weak: 'Frágil, depende de proximidade e fica exposta quando erra. A defesa espacial não cobre as costas nem golpes corpo a corpo.', syn: ['elias', 'aurora', 'brutus', 'iris'], counter: ['rose', 'crow', 'nyx', 'atlas', 'dante'], look: { cloth: 0x260b40, cloth2: 0x141019, metal: 0xbab4c4, skin: 0xffeee9, hair: 0xffffff },
     passive: { name: 'Passo Impossível', desc: 'Acertar uma habilidade ofensiva em um agente carrega a próxima esquiva (4 s): não gasta stamina, vai 40% mais longe, funciona no ar e deixa uma imagem residual. Recarga interna de 8 s. Não atravessa paredes nem concede imunidade.', dur: 4, icd: 8, dist: 1.4 },
     abilities: [
-      { id: 'singularity', name: 'Singularidade', desc: 'Esfera azul-violeta que, após 0,7 s, comprime o espaço e puxa os inimigos próximos até 2,5 m para o centro. Quem é puxado ainda pode atirar e usar mobilidade. Use a Ruptura durante a formação para criar o Paradoxo Violeta.', cd: [13, 12.5, 12, 11], dmg: [52, 80, 110, 145], ap: .5, range: 22, r: 4.5, pull: 2.5, prep: .7, ground: true, ai: { use: 'space', range: 21, los: true } },
-      { id: 'rupture', name: 'Ruptura', desc: 'Explosão carmesim de repulsão: arremessa inimigos 3,5 m e lança Kdoze 4 m na direção oposta à mira. Mire no chão para saltar grandes alturas.', cd: [11, 10.5, 10, 9], dmg: [75, 105, 140, 180], ap: .55, range: 9, push: 3.5, self: 4, ai: { use: 'space', range: 8 },
+      { id: 'singularity', name: 'Singularidade', desc: 'Esfera azul-violeta que, após 0,7 s, comprime o espaço e puxa os inimigos próximos até 2,5 m para o centro. Quem é puxado ainda pode atirar e usar mobilidade. Use a Ruptura durante a formação para criar o Paradoxo Violeta.', cd: [13, 12.5, 12, 11], dmg: [60, 92, 126, 165], ap: .5, range: 22, r: 4.5, pull: 2.5, prep: .7, ground: true, ai: { use: 'space', range: 21, los: true } },
+      { id: 'rupture', name: 'Ruptura', desc: 'Explosão carmesim de repulsão: arremessa inimigos 3,5 m e lança Kdoze 4 m na direção oposta à mira. Mire no chão para saltar grandes alturas.', cd: [11, 10.5, 10, 9], dmg: [84, 118, 156, 200], ap: .55, range: 9, push: 3.5, self: 4, ai: { use: 'space', range: 8 },
         // Paradoxo Violeta: Ruptura durante a formação da Singularidade. Consome as duas.
         fuse: { name: 'Paradoxo Violeta', dmg: [160, 215, 275, 340], ap: .85, range: 32, width: 1.3, prep: .65, lock: .22, speed: 38, loss: .25 } },
-      { id: 'zero', name: 'Entre o Zero e o Um', desc: 'Camada de distorção frontal (150°) por até 1,2 s: projéteis e tiros param no ar até o limite de absorção; o excedente atravessa. Kdoze anda 20% mais devagar e não pode atacar. Use de novo para encerrar antes. Não protege as costas, nem de golpes corpo a corpo, nem de áreas no chão.', cd: [22, 21, 20, 18], absorb: [150, 200, 255, 315], ap: .5, dur: 1.2, arc: 150, slow: .2, k: 'absorb', ai: { use: 'space', range: 40 } },
+      { id: 'zero', name: 'Entre o Zero e o Um', desc: 'Camada de distorção frontal (150°) por até 1,2 s: projéteis e tiros param no ar até o limite de absorção; o excedente atravessa. Kdoze anda 20% mais devagar e não pode atacar. Use de novo para encerrar antes. Não protege as costas, nem de golpes corpo a corpo, nem de áreas no chão.', cd: [20, 19, 18, 16], absorb: [170, 225, 285, 350], ap: .5, dur: 1.2, arc: 150, slow: .2, k: 'absorb', ai: { use: 'space', range: 40 } },
       { id: 'dimension', name: 'A Décima Segunda Dimensão', desc: 'Após 1,2 s de preparação (interrompível), abre uma região de 9 m por 5 s: inimigos 25% mais lentos, Kdoze 20% mais rápida e com 30% mais recuperação de stamina. Com ela e o alvo dentro, a Bitola 12 tem metade da dispersão e não perde dano com a distância. Eliminar Kdoze encerra a dimensão.', cd: [125, 112, 100], r: 9, dur: 5, prep: 1.2, slow: .25, haste: .2, stam: .3, spread: .5, ai: { use: 'space', range: 12 } },
     ],
     combos: [['Eclipse', '1 → disparo → 2', 'Atrair, causar dano e afastar'], ['Salto dimensional', 'Pulo → 2 no chão → esquiva', 'Alcançar plataformas'], ['Paradoxo', '1 + 2', 'Dano concentrado a distância'], ['Intocável', '3 → cancelar → disparo', 'Bloquear e contra-atacar'], ['Predadora', '1 → esquiva → disparo', 'Aproximação agressiva'], ['Colapso', '4 → 1 → disparo → 2', 'Dominar uma região'], ['Desaparecimento', '2 → esquiva → salto duplo', 'Fuga emergencial'], ['Execução violeta', '4 → disparo → 1 + 2', 'Finalizar alvo vulnerável']],

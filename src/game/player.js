@@ -22,8 +22,13 @@ export class Input {
   act(A, dn) { if (!A) return; for (const k of A) { if (dn) { if (this.down.has(k)) continue; this.down.add(k); } else if (!this.down.delete(k)) continue; if (this.enabled && this.onAct) this.onAct(k, dn); } }
   release() { const L = [...this.down]; this.down.clear(); this.lmb = this.rmb = false; if (this.onAct) for (const k of L) this.onAct(k, false); }
   // Tela cheia com captura de teclado: impede que Ctrl + W (agachar + avançar) feche a aba no Chrome e no Edge.
-  full(on = true) { const D = document; if (!on) { if (D.fullscreenElement) D.exitFullscreen().catch(() => {}); return; } const lock = () => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(GRAB).catch(() => {}); }; if (D.fullscreenElement) return lock(); const f = D.documentElement.requestFullscreen; if (!f) return; try { const p = f.call(D.documentElement); if (p && p.then) p.then(lock, () => {}); } catch { /* sem tela cheia */ } }
-  lock() { if (this.locked) return; try { const p = this.canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { const q = this.canvas.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch { /* sem captura */ } }); } catch { /* navegador sem captura do mouse */ } }
+  full(on = true) {
+    const D = document, R = D.documentElement, keys = () => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(GRAB).catch(() => {}); }; if (!on) { if (D.fullscreenElement) D.exitFullscreen().catch(() => {}); return; } if (D.fullscreenElement) return keys(); if (!R.requestFullscreen) return;
+    try { const p = R.requestFullscreen(); if (p && p.then) p.then(keys, () => {}); } catch { /* sem tela cheia */ }
+  }
+  // O pedido de tela cheia gasta o gesto do usuário; por isso o mouse é capturado antes.
+  async take(full) { await this.lock(); if (full) this.full(); }
+  async lock() { if (this.locked) return; const c = this.canvas; for (const o of [{ unadjustedMovement: true }, undefined]) { try { await (o ? c.requestPointerLock(o) : c.requestPointerLock()); return; } catch { /* tenta sem a opção; se falhar, o jogo pede um clique */ } } }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
 }
 
