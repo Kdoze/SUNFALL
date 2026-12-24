@@ -45,7 +45,7 @@ export function worldMat(o = {}) {
   m.onBeforeCompile = sh => {
     patchFog(sh, ['uTime', 'uWind', 'uArr', 'uRM', 'uNight']); sh.uniforms.uArr = { value: ARR }; if (rim) { sh.uniforms.uRim = m.userData.rim; sh.uniforms.uFlash = m.userData.flash; }
     sh.vertexShader = WORLD_VPARS + sh.vertexShader.replace('#include <begin_vertex>', WORLD_VERT);
-    sh.fragmentShader = (rim ? 'uniform vec3 uRim; uniform vec4 uFlash;\n' : '') + WORLD_FPARS + sh.fragmentShader.replace('#include <map_fragment>', WORLD_MAP).replace('#include <normal_fragment_maps>', WORLD_NORMAL)
+    sh.fragmentShader = (rim ? 'uniform vec3 uRim; uniform vec4 uFlash;\n' : '') + WORLD_FPARS + sh.fragmentShader.replace('#include <map_fragment>', (rim ? '' : ' if (vAux.y > .02) { float nd = length(vViewPosition); if (nd < 3.2 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > (nd - 1.3) / 1.9) discard; }\n') + WORLD_MAP).replace('#include <normal_fragment_maps>', WORLD_NORMAL)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * clamp(gRM.x + (.7 - gLum) * .25, .06, 1.0);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * gRM.y;')
       .replace('#include <emissivemap_fragment>', `float gl0 = vAux.z >= 0.0 ? vAux.z : -vAux.z * uNight; totalEmissiveRadiance += diffuseColor.rgb * gl0 * 2.6;${rim ? ' { float fr = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.6); totalEmissiveRadiance += uRim * fr + uFlash.rgb * uFlash.w; }' : ''}`);
   };
