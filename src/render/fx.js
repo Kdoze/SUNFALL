@@ -4,7 +4,7 @@ import { particleAtlas, decalAtlas } from './textures.js';
 import { clamp, clamp01, lerp } from '../core/math.js';
 const PI = Math.PI, C = Math.cos, S = Math.sin, R = (a, b) => a + Math.random() * (b - a), c0 = new T.Color(), V = new T.Vector3(), V2 = new T.Vector3(), Q = new T.Quaternion(), M4 = new T.Matrix4(), UP = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1), ONE = new T.Vector3(1, 1, 1);
 const FOGF = 'uniform vec3 uFogCol; uniform vec3 uFogSun; uniform vec4 uFogK; uniform vec3 uSunDir; float fogA(float d, float y){ float hk = exp(-max(y - uFogK.z, -8.0) * uFogK.y); return exp(-pow(d * uFogK.x * mix(.55, 1.0, clamp(hk, 0.0, 1.35)), 1.35)); }';
-const tex = (cv, mip = true) => { const t = new T.CanvasTexture(cv); t.colorSpace = T.NoColorSpace; t.generateMipmaps = mip; t.anisotropy = 4; return t; };
+const tex = (cv, mip = true) => { const t = cv.isTexture ? cv : new T.CanvasTexture(cv); t.colorSpace = T.NoColorSpace; t.generateMipmaps = mip; t.anisotropy = 4; return t; };
 const quad = () => { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 class Ring { // buffer circular de instâncias, com envio parcial à GPU
   constructor(g, names, cap) { this.g = g; this.cap = cap; this.i = 0; this.a = names.map(n => { const a = new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(n, a); return a; }); g.instanceCount = cap; this.lo = 1e9; this.hi = -1; }

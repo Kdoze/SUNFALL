@@ -1,0 +1,38 @@
+// Vida do mapa: tempestade, desmoronamento, bases instáveis no fim, pássaros que fogem, poeira ao vento e falhas industriais.
+import { T, G, worldMat, depthMat, GB } from './gfx.js';
+import { clamp01, damp, dist2, lerp } from '../core/math.js';
+const S = Math.sin, C = Math.cos, R = (a, b) => a + Math.random() * (b - a);
+const STORM = { mid: [0, 0, 150], jn: [0, -105, 210], js: [0, 105, 210], top: [0, -250, 260], bot: [0, 250, 260] };
+export class MapFX {
+  constructor(scene, map, fx, W) {
+    this.scene = scene; this.map = map; this.fx = fx; this.W = W; this.st = 0; this.mat = worldMat(); this.dm = depthMat(); this.rub = []; this.t = 0; this.amb = 0;
+    const g = new GB(); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = Math.sqrt(i / 26) * 5.4, h = 2.6 * (1 - r / 7); g.set(i % 5 ? 'rock' : 'planks', i % 5 ? 0xa86a4a : 0x7a5236); g.at(C(a) * r, h * .4 + (i % 3) * .5, S(a) * r, i, i * 2, i * .7, () => g.box(0, 0, 0, i % 5 ? R(.6, 1.7) : .16, i % 5 ? R(.5, 1.3) : .16, i % 5 ? R(.6, 1.6) : 1.9, { b: .16 })); } const geo = g.geo(); for (const c of map.collapses) { const m = new T.Mesh(geo, this.mat); m.position.set(c.x, -20, c.z); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = this.dm; m.visible = false; scene.add(m); this.rub.push({ m, c, y: map.terrain.height(c.x, c.z), k: 0 }); }
+    // Bandos de pássaros pousados em telhados e postes: fogem de tiros e de quem chega perto
+    const b = new GB(); b.set('fur', 0x2a2630); b.loft([[-.12, .01], [-.05, .045], [.05, .05], [.13, .02]], 6); const bg = b.geo(); bg.rotateX(Math.PI / 2); const w = new GB(); w.set('fur', 0x37323e); w.box(.14, 0, 0, .14, .006, .05, { nb: 1 }); const wg = w.geo(); this.n = 60; this.bi = new T.InstancedMesh(bg, this.mat, this.n); this.wi = new T.InstancedMesh(wg, this.mat, this.n * 2); for (const m of [this.bi, this.wi]) { m.frustumCulled = false; m.castShadow = false; scene.add(m); }
+    const spots = []; const o = {}; for (const q of map.buildings || []) { const x = q.x, z = q.z; if (x === undefined) continue; map.col.ground(x, z, 40, 1, .1, o); if (o.h > 3) spots.push({ x, y: o.h, z }); } while (spots.length < 12) { const x = R(-200, 200), z = R(-200, 200); map.col.ground(x, z, 40, 1, .1, o); spots.push({ x, y: o.h, z }); }
+    this.fl = Array.from({ length: 12 }, (_, i) => { const s = spots[(i * 7) % spots.length]; return { s, up: 0, t: 0, a: R(0, 6), b: Array.from({ length: 5 }, () => ({ dx: R(-1.6, 1.6), dz: R(-1.6, 1.6), ph: R(0, 6), yaw: R(0, 6) })) }; }); this.spots = spots; this.m = new T.Matrix4(); this.q = new T.Quaternion(); this.e = new T.Euler(); this.p = new T.Vector3(); this.s1 = new T.Vector3(1, 1, 1);
+  }
+  scare(x, z, r = 34) { for (const f of this.fl) if (!f.up && dist2(f.s.x, f.s.z, x, z) < r) { f.up = 1; f.t = 0; f.a = Math.atan2(f.s.z - z, f.s.x - x) + R(-.5, .5); } }
+  update(dt, cam, sim, minute) {
+    this.t += dt; const fx = this.fx, cp = cam.position; const E = sim && sim.mapEvents.cur, L = sim ? sim.time : 0;
+    // Tempestade localizada (também reduz a percepção dos bots, na simulação)
+    const on = E && E.k === 'sandstorm', q = on ? STORM[E.zone] || STORM.mid : null; if (q) G.uStorm.value.set(q[0], q[1], q[2], G.uStorm.value.w); this.st = damp(this.st, on ? clamp01(Math.min(L - E.t0, E.until - L) / 4) : 0, 1.6, dt); G.uStorm.value.w = this.st; const u = G.uStorm.value, inS = this.st > .05 && dist2(cp.x, cp.z, u.x, u.y) < u.z; if (inS) for (let i = 0; i < 3; i++) if (Math.random() < dt * 50 * this.st) fx.p(cp.x + R(-16, 10), cp.y + R(-2, 3), cp.z + R(-14, 14), R(14, 22), R(-.6, .6), R(-2, 2), { t: [0, 1, 5], c: 0xc89058, a: .34, l: 1.3, s: 1.2, e: 3.4 });
+    this.inStorm = inS ? this.st : 0;
+    // Desmoronamento: o entulho desce e bloqueia o desfiladeiro
+    const col = sim && sim.collapsed; for (const r of this.rub) { const was = r.k; r.k = damp(r.k, col ? 1 : 0, col ? 3.2 : 1.4, dt); r.m.visible = r.k > .02; r.m.position.y = r.y + lerp(col ? 16 : -4.5, -.1, col ? r.k * r.k : r.k); if (col && was < .55 && r.k >= .55) { fx.explosion(r.c.x, r.y + 1, r.c.z, 6, 'cannon'); fx.burst(30, r.c.x, r.y + 1, r.c.z, 9, { t: [0, 1, 2, 5], c: 0xc89a70, a: .8, l: 3, s: 1, e: 5, d: 1.6 }); fx.addShake(r.c.x, r.y, r.c.z, .8); } }
+    // Falha industrial: arcos nos trilhos e plataformas
+    if (E && E.k === 'failure') for (const p of this.map.pads) if (Math.random() < dt * 1.3 && dist2(p.x, p.z, cp.x, cp.z) < 70) { const y = p.y ?? this.map.terrain.height(p.x, p.z); fx.burst(6, p.x, y + .4, p.z, 4, { t: 3, c: 0x9ad8ff, add: 2.2, l: .35, s: .025, st: 4, g: 9 }); fx.light(p.x, y + 1, p.z, 0x80c0ff, 30, .12, 9); }
+    if (E && E.k === 'goldrush') for (const g of this.map.goldRush) if ((g.z < 0) === (E.zone === 'jn') && Math.random() < dt * 7 && dist2(g.x, g.z, cp.x, cp.z) < 110) { const a = R(0, 6.28), r = R(0, 8); fx.p(g.x + C(a) * r, this.map.terrain.height(g.x, g.z) + .3, g.z + S(a) * r, 0, R(1, 3), 0, { t: [7, 4], c: 0xffd060, add: 1.6, l: 1.4, s: .16, e: .02 }); }
+    if (E && E.k === 'eclipse') for (const c of this.map.crystals) if (Math.random() < dt * 9 && dist2(c.x, c.z, cp.x, cp.z) < 90) { const a = R(0, 6.28), r = R(0, c.r); fx.p(c.x + C(a) * r, this.map.terrain.height(c.x, c.z) + .2, c.z + S(a) * r, 0, R(.8, 2), 0, { t: 12, c: 0xc080ff, add: 1.4, l: 1.6, s: .12, e: .02 }); }
+    // Depois dos 38 min as bases começam a rachar: fagulhas solares sobem do chão
+    if (minute > 38 && sim) { const k = clamp01((minute - 38) / 4); for (const s of this.map.spawns) if (Math.random() < dt * 22 * k && dist2(s.x, s.z, cp.x, cp.z) < 190) { const x = s.x * .82 + R(-42, 42), z = R(-44, 44); fx.p(x, this.map.terrain.height(x, z) + .1, z, R(-.4, .4), R(3, 8), R(-.4, .4), { t: [4, 12], c: Math.random() < .5 ? 0xffa040 : 0xc060ff, add: 2, l: 2, s: .2, e: .02, d: .6 }); } }
+    // Poeira e folhas ao vento perto da câmera
+    this.amb -= dt; if (this.amb < 0) { this.amb = .16; const x = cp.x + R(-22, 22), z = cp.z + R(-22, 22), y = this.map.terrain.height(x, z); if (Math.abs(y - cp.y) < 14) { if (Math.random() < .5) fx.p(x, y + R(.1, .6), z, R(1.5, 3.4), .15, R(-.4, .4), { t: 5, c: 0xe0b888, a: .2, l: 3, s: .5, e: 1.7 }); else fx.p(x, y + R(1, 5), z, R(1, 2.4), R(-.4, .1), R(-.5, .5), { t: Math.random() < .2 ? 13 : 9, c: minute > 27 ? 0x9a80c0 : 0xffd8a0, a: .6, add: minute > 27 ? .9 : 0, l: 4, s: .035, e: .03, w: 2 }); } }
+    this.birds(dt, cp, sim);
+  }
+  birds(dt, cp, sim) {
+    let i = 0, j = 0; const t = this.t; if (sim) for (const a of sim.agents) if (a.alive && sim.time - a.lastShot < .1) this.scare(a.x, a.z); if (dist2(cp.x, cp.z, this.lx ?? cp.x, this.lz ?? cp.z) > 1) { this.scare(cp.x, cp.z, 9); this.lx = cp.x; this.lz = cp.z; }
+    for (const f of this.fl) { if (f.up) { f.t += dt; if (f.t > 9) { f.up = 0; f.s = this.spots[(Math.random() * this.spots.length) | 0]; } } const near = dist2(f.s.x, f.s.z, cp.x, cp.z) < 170; for (const b of f.b) { const k = f.up ? f.t : 0, x = f.s.x + b.dx + C(f.a + b.dx * .1) * k * 9, z = f.s.z + b.dz + S(f.a + b.dx * .1) * k * 9, y = f.s.y + .06 + (f.up ? Math.min(26, k * (4.4 + b.ph * .3)) + S(k * 2 + b.ph) * .5 : Math.max(0, S(t * 1.1 + b.ph * 9)) ** 12 * .1), yaw = f.up ? -f.a - Math.PI / 2 - b.dx * .1 : b.yaw + S(t * .3 + b.ph) * .6; this.e.set(f.up ? .15 : 0, yaw, 0, 'YXZ'); this.q.setFromEuler(this.e); this.p.set(x, near ? y : -99, z); this.m.compose(this.p, this.q, this.s1); this.bi.setMatrixAt(i++, this.m); for (const s of [1, -1]) { const fl = f.up ? S(t * 20 + b.ph) * .9 : 1.35; this.e.set(0, yaw + (s < 0 ? Math.PI : 0), s < 0 ? fl : fl, 'YXZ'); this.q.setFromEuler(this.e); this.m.compose(this.p, this.q, this.s1); this.wi.setMatrixAt(j++, this.m); } } }
+    this.bi.instanceMatrix.needsUpdate = this.wi.instanceMatrix.needsUpdate = true;
+  }
+}
