@@ -40,16 +40,31 @@ const WORLD_MAP = `
 const WORLD_NORMAL = `
  { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float hx = dFdx(gLum), hy = dFdy(gLum); vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1); vec3 gr = sign(det) * (hx * r1 + hy * r2); float fall = 1.0 - smoothstep(18.0, 60.0, length(vViewPosition)); vec3 nn = abs(det) * normal - gr * .045 * gRM.z * fall * (gl_FrontFacing ? 1.0 : -1.0); float nl = dot(nn, nn); if (nl > 1e-28) normal = nn / sqrt(nl); }
 `;
+// Personagens: textura mais discreta, pele com luz que atravessa, cabelo com faixa de brilho e tecido aveludado nas bordas
+const CHR_MAP = `
+ float lay = floor(vAux.x + .5); vec4 wa = textureLod(uArr, vec3(vUvW, lay), 9.0), wt = texture(uArr, vec3(vUvW, lay)); float isSkin = lay == 15.0 ? 1.0 : 0.0, isHair = lay == 23.0 ? 1.0 : 0.0, isCloth = lay == 10.0 || lay == 11.0 ? 1.0 : 0.0; float kx = isSkin > .5 ? .05 : isHair > .5 ? .22 : lay == 10.0 ? .2 : lay == 11.0 ? .26 : lay == 12.0 || lay == 17.0 ? .12 : .7; kx *= 1.0 - .75 * smoothstep(4.0, 16.0, length(vViewPosition)); wt = mix(wa, wt, kx); gRM = uRM[int(lay)]; gLum = dot(wt.rgb, vec3(.35, .5, .15)); diffuseColor.rgb *= wt.rgb; gRM.z *= isSkin > .5 ? 0.0 : isHair > .5 ? .05 : .3; if (isSkin > .5) gRM.x = .62; if (isHair > .5) gRM.x = .7;
+`;
+const CHR_NORMAL = `
+ { vec3 fN = cross(dFdx(vViewPosition), dFdy(vViewPosition)); float fl = dot(fN, fN); if (fl > 1e-20) { fN /= sqrt(fl); if (dot(fN, normal) < 0.0) fN = -fN; float fk = lay == 12.0 || lay == 17.0 ? 0.0 : isSkin > .5 ? .6 : isHair > .5 ? .2 : .78; normal = normalize(mix(normal, fN, fk)); } }
+`;
+const CHR_LIGHT = `
+ { vec3 V0 = normalize(vViewPosition), Lk = normalize((viewMatrix * vec4(uSunDirV, 0.0)).xyz), upv = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); float nv = clamp(dot(normal, V0), 0.0, 1.0), nl = dot(normal, Lk), day = 1.0 - .7 * uNight;
+  if (isSkin > .5) { float tm = smoothstep(-.45, .1, nl) * (1.0 - smoothstep(.05, .6, nl)); totalEmissiveRadiance += diffuseColor.rgb * (vec3(.22, .07, .045) * tm * day + vec3(.16, .1, .085) * pow(1.0 - nv, 2.0) + .05); }
+  else if (isHair > .5) { vec3 tg = normalize(upv - normal * dot(upv, normal) + normal * .12); vec3 hv = normalize(V0 + normalize(Lk + upv * .6 + V0 * .5)); float th = dot(tg, hv), sp = pow(max(1.0 - th * th, 0.0), 42.0), s2 = pow(max(1.0 - (th - .16) * (th - .16), 0.0), 14.0); totalEmissiveRadiance += (diffuseColor.rgb * .8 + .05) * (sp * .75 + s2 * .16) * day * (.4 + .6 * smoothstep(-.3, .5, nl)) + diffuseColor.rgb * pow(1.0 - nv, 3.0) * .3 * day; }
+  else if (isCloth > .5) totalEmissiveRadiance += diffuseColor.rgb * pow(1.0 - nv, 3.0) * .34 * day; }
+`;
 export function worldMat(o = {}) {
-  const { rim = 0, ghost = false, ...p } = o; const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, fog: true, ...p }); m.userData.rim = { value: new T.Color(0, 0, 0) }; m.userData.flash = { value: new T.Vector4(1, 1, 1, 0) };
+  const { rim = 0, ghost = false, chr = 0, ...p } = o; const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, fog: true, ...p }); m.userData.rim = { value: new T.Color(0, 0, 0) }; m.userData.flash = { value: new T.Vector4(1, 1, 1, 0) };
   m.onBeforeCompile = sh => {
     patchFog(sh, ['uTime', 'uWind', 'uArr', 'uRM', 'uNight']); sh.uniforms.uArr = { value: ARR }; if (rim) { sh.uniforms.uRim = m.userData.rim; sh.uniforms.uFlash = m.userData.flash; }
-    sh.vertexShader = WORLD_VPARS + sh.vertexShader.replace('#include <begin_vertex>', WORLD_VERT);
-    sh.fragmentShader = (rim ? 'uniform vec3 uRim; uniform vec4 uFlash;\n' : '') + WORLD_FPARS + sh.fragmentShader.replace('#include <map_fragment>', (rim ? '' : ' if (vAux.y > .02) { float nd = length(vViewPosition); if (nd < 3.2 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > (nd - 1.3) / 1.9) discard; }\n') + WORLD_MAP).replace('#include <normal_fragment_maps>', WORLD_NORMAL)
+    sh.vertexShader = WORLD_VPARS + sh.vertexShader.replace('#include <begin_vertex>', WORLD_VERT); if (chr) sh.vertexShader = sh.vertexShader.replace('#include <shadowmap_vertex>', '#if defined( USE_SHADOWMAP )\n worldPosition.xyz += uSunDirV * .16;\n#endif\n#include <shadowmap_vertex>').replace('void main() {', 'uniform vec3 uSunDirV;\nvoid main() {'), sh.uniforms.uSunDirV = G.uSunDir; // rosto não recebe sombra riscada de si mesmo
+    sh.fragmentShader = (rim ? 'uniform vec3 uRim; uniform vec4 uFlash;\n' : '') + (chr ? 'uniform vec3 uSunDirV;\n' : '') + WORLD_FPARS + sh.fragmentShader.replace('#include <map_fragment>', (rim ? '' : ' if (vAux.y > .02) { float nd = length(vViewPosition); if (nd < 3.2 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > (nd - 1.3) / 1.9) discard; }\n') + (chr ? CHR_MAP : WORLD_MAP)).replace('#include <normal_fragment_maps>', chr ? WORLD_NORMAL + CHR_NORMAL : WORLD_NORMAL)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * clamp(gRM.x + (.7 - gLum) * .25, .06, 1.0);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * gRM.y;')
-      .replace('#include <emissivemap_fragment>', `float gl0 = vAux.z >= 0.0 ? vAux.z : -vAux.z * uNight; totalEmissiveRadiance += diffuseColor.rgb * gl0 * 2.6;${rim ? ' { float fr = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.6); totalEmissiveRadiance += uRim * fr + uFlash.rgb * uFlash.w; }' : ''}`);
+      .replace('#include <emissivemap_fragment>', `${chr ? CHR_LIGHT : ''} float gl0 = vAux.z >= 0.0 ? vAux.z : -vAux.z * uNight; totalEmissiveRadiance += diffuseColor.rgb * gl0 * 2.6;${rim ? ' { float fr = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.6); totalEmissiveRadiance += uRim * fr + uFlash.rgb * uFlash.w; }' : ''}`);
+    // Triângulos finos com MSAA: amostra cor e normal dentro da face, sem pontos claros ou escuros nas bordas
+    if (chr) for (const k of ['vertexShader', 'fragmentShader']) { const f = k === 'vertexShader' ? 'vertex' : 'fragment'; sh[k] = sh[k].replace('varying vec3 vAux', 'centroid varying vec3 vAux'); for (const c of ['color', 'normal']) { const n = `${c}_pars_${f}`; sh[k] = sh[k].replace(`#include <${n}>`, T.ShaderChunk[n].replace(/varying/g, 'centroid varying')); } }
   };
-  m.customProgramCacheKey = () => 'world' + (rim ? 'R' : '') + (p.transparent ? 't' : ''); return m;
+  m.customProgramCacheKey = () => 'world' + (rim ? 'R' : '') + (chr ? 'C' : '') + (p.transparent ? 't' : ''); return m;
 }
 export const depthMat = () => { const m = new T.MeshDepthMaterial({ depthPacking: T.BasicDepthPacking, side: T.DoubleSide }); m.onBeforeCompile = sh => { sh.uniforms.uTime = G.uTime; sh.uniforms.uWind = G.uWind; sh.vertexShader = 'attribute vec3 aux; varying vec3 vAux; varying vec2 vUvW; uniform float uTime; uniform vec3 uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', WORLD_VERT); }; m.customProgramCacheKey = () => 'worldD'; return m; };
 

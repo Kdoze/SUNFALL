@@ -31,6 +31,8 @@ Estado do jogo por área. **Pronto** significa implementado e exercitado em test
 
 **Apresentação**
 - Mapa, personagens, feras, chefes, estruturas e trem gerados por código, com texturas pintadas por código.
+- Os 17 agentes, as tropas e os moradores foram refeitos em low poly estilizado: rostos esculpidos com olhos, sobrancelhas e boca próprios, cabelo em mechas facetadas, silhuetas distintas para mulheres e homens, roupas em camadas e armas detalhadas. O conceito visual de cada agente foi mantido. O rosto e o cabelo ficam em `src/render/sculpt.js`, o corpo e a roupa em `src/render/figure.js` e as receitas de cada personagem em `src/render/characters.js`.
+- Cada agente tem uma versão completa (11 a 19 mil triângulos) e uma leve (4 a 6 mil), trocadas conforme a distância e o zoom.
 - Ciclo visual do amanhecer ao Eclipse, sombras, oclusão ambiente, névoa, raios de sol, areia e destruição.
 - Som e trilha sintetizados, supremas com som próprio, passos inimigos priorizados e trilha que acompanha o ciclo.
 - Menu 3D, seleção de agentes, HUD, loja, placar, mapa, roda de ordens, pausa, resultados, histórico, estatísticas, ranking, configurações e créditos.
