@@ -1,0 +1,12 @@
+{
+  "name": "sunfall",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "SUNFALL — The Last Frontier: third-person shooter MOBA offline 6v6 contra bots",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node tools/tests.mjs",
+    "simulate": "node tools/simulate.mjs"
+  }
+}
