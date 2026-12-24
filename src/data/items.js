@@ -63,7 +63,7 @@ export const ITEMS = [
 ];
 export const ITEM = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 export const STAT_LABEL = { dmg: ['Dano da arma', '%'], rate: ['Cadência', '%'], ammo: ['Munição', '%'], reload: ['Recarga', '%'], pen: ['Penetração de armadura', ''], head: ['Dano na cabeça', '%'], crit: ['Carga crítica', '%'], hp: ['Vida', ''], armor: ['Armadura', ''], spirit: ['Resistência', ''], regen: ['Regeneração', '/s'], lifesteal: ['Roubo de vida', '%'], spellsteal: ['Sifão de habilidade', '%'], ap: ['Poder de habilidade', ''], cdr: ['Redução de recarga', '%'], range: ['Alcance', '%'], dur: ['Duração', '%'], heal: ['Amplificação de cura', '%'], speed: ['Velocidade', ' m/s'], stamina: ['Stamina', ''], stamRegen: ['Recup. de stamina', '%'], jump: ['Salto', '%'], slowRes: ['Resist. a lentidão', '%'] };
-export const statText = (k, v) => { const l = STAT_LABEL[k]; return `+${l[1] === '%' ? Math.round(v * 100) : +v.toFixed(2)}${l[1]} ${l[0]}`.replace('.', ','); };
+export const statText = (k, v) => { const l = STAT_LABEL[k]; return `+${String(l[1] === '%' ? Math.round(v * 100) : +v.toFixed(2)).replace('.', ',')}${l[1]} ${l[0]}`; };
 // Custo restante considerando o componente já possuído.
 export const itemCost = (it, owned) => it.cost - (it.from && owned.includes(it.from) ? ITEM[it.from].cost : 0);
 export function canEquip(it, owned) {

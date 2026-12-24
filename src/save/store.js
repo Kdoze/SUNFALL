@@ -8,7 +8,7 @@ export const BIND_INFO = [
 export const DEF_BINDS = Object.fromEntries(BIND_INFO.flatMap(g => g[1].map(b => [b[0], b[2]])));
 export const DEF = {
   v: 1, profile: { name: 'Forasteiro', since: 0, last: 'silas', loadout: {} },
-  settings: { fov: 90, sens: 1, sensAim: .75, invertY: false, shake: 1, smooth: .5, quality: 'media', dyn: true, scale: 1, fpsCap: 0, showFps: false, volMaster: .8, volSfx: .9, volMusic: .55, volUi: .7, volVoice: .8, footsteps: 1, colorblind: false, hud: 1, dmgNumbers: true, quickcast: 'soltar', autoLevel: false, autoBuy: false, holdAim: true, tips: true, difficulty: 'normal', subtitles: true, crossColor: '#fff3d6', motion: true },
+  settings: { fov: 90, sens: 1, sensAim: .75, invertY: false, shake: 1, smooth: .5, quality: 'media', dyn: true, scale: 1, fpsCap: 0, showFps: false, volMaster: .8, volSfx: .9, volMusic: .55, volUi: .7, volVoice: .8, footsteps: 1, colorblind: false, hud: 1, dmgNumbers: true, quickcast: 'soltar', autoLevel: false, autoBuy: false, holdAim: true, tips: true, difficulty: 'normal', subtitles: true, autoFull: true, qAuto: true, crossColor: '#fff3d6', motion: true },
   binds: DEF_BINDS, rank: { pts: 0, best: 0, streak: 0 }, adapt: 1, history: [], stats: { n: 0, w: 0, k: 0, d: 0, a: 0, dmg: 0, taken: 0, heal: 0, str: 0, obj: 0, gold: 0, time: 0, best: 0, agents: {} },
 };
 const merge = (d, s) => { for (const k in d) if (s[k] === undefined) s[k] = clone(d[k]); else if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) && s[k] && typeof s[k] === 'object') merge(d[k], s[k]); return s; };

@@ -67,4 +67,10 @@ export const DUOS = [
   { a: 'kdoze', b: 'otto', lines: [['kdoze', 'Você controla o tempo, eu controlo o espaço... pensa nas possibilidades.'], ['otto', 'É exatamente isso que me preocupa.']] },
 ];
 export const voiceLine = (id, k, rnd = Math.random) => { const v = VOICE[id] && VOICE[id][k]; return !v ? '' : Array.isArray(v) ? v[Math.floor(rnd() * v.length)] : v; };
-export const pickLine = (rng, key, vars = {}) => { const L = CHAT[key]; if (!L) return ''; return rng.pick(L).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '…'); };
+// Concordância: “no cidade” → “na cidade”, “do Vera” → “da Vera”, “pro dunas” → “pras dunas”.
+const FEM = 'base dos|ponte do|estação central|cidade|saída da|cratera do|mata seca|Serpente|Vera|Luna|Rose|Nyx|Aurora|Iris|Kdoze', MASC = 'cânion|aqueduto|pântano|ninho|meio|Colosso|Silas|Atlas|Elias|Brutus|Dante|Crow|Kai|Magnus|Rex|Otto';
+const G = { no: ['no', 'na'], do: ['do', 'da'], ao: ['ao', 'à'], o: ['o', 'a'], pro: ['pro', 'pra'], pelo: ['pelo', 'pela'] }, KEY = {}; for (const k in G) { KEY[G[k][0]] = k; KEY[G[k][1]] = k; }
+const swap = (w, i, pl) => { const r = G[KEY[w.toLowerCase()]][i] + (pl ? 's' : ''); return w[0] === w[0].toUpperCase() ? r[0].toUpperCase() + r.slice(1) : r; }, ART_RX = '(^|[\\s“(])(no|na|do|da|ao|à|o|a|pro|pra|pelo|pela) (?=';
+const RX = [[new RegExp(ART_RX + '(?:' + FEM + ')(?![a-zà-ú]))', 'gi'), 1, 0], [new RegExp(ART_RX + '(?:' + MASC + ')(?![a-zà-ú]))', 'gi'), 0, 0], [new RegExp(ART_RX + 'dunas)', 'gi'), 1, 1]];
+export const agree = t => { for (const [rx, i, pl] of RX) t = t.replace(rx, (_, b, w) => b + swap(w, i, pl) + ' '); return t.replace(/(^|[.!?] )([a-zà-ú])/g, (_, b, c) => b + c.toUpperCase()); };
+export const pickLine = (rng, key, vars = {}) => { const L = CHAT[key]; if (!L) return ''; return agree(rng.pick(L).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '…')); };

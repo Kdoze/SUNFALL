@@ -33,7 +33,7 @@ export const mitigation = r => r >= 0 ? MIT.k / (MIT.k + r) : 2 - MIT.k / (MIT.k
 export const PHYS = new Set(['ricochet', 'turret', 'charge', 'shock', 'beartrap', 'piercer', 'barrel', 'demo', 'ram', 'ironrain', 'chain', 'whirl', 'pointblank', 'flock', 'upslash', 'boomerang', 'dunes', 'quake', 'stunnade', 'mecha', 'magmine']);
 export const DMG_TYPE = { bal: 'Balístico', aet: 'Aetherium', true: 'Verdadeiro' };
 // “Procurado”: recompensa extra por sequência ou grande vantagem de Aetherium. Não altera atributos de ninguém.
-export const WANTED = { streak: [3, 4, 5, 7, 9], lead: [.22, .38, .58, .85, 1.2], perStreak: 70, leadGold: 420, max: 900, helperShare: .4, ambush: .12, slump: .82, slumpMin: .4 };
+export const WANTED = { streak: [3, 4, 5, 7, 9], lead: [.3, .45, .62, .85, 1.2], leadFrom: 420, min: 90, perStreak: 70, leadGold: 420, max: 900, helperShare: .4, ambush: .12, slump: .82, slumpMin: .4 };
 export const WAVE = { first: 12, every: 30, comp: ['melee', 'melee', 'melee', 'ranged', 'ranged', 'support'], siegeEach: 3, growth: .055, speed: 5.0, rushSpeed: 9.5 };
 export const TROOPS = {
   melee: { hp: 290, dmg: 13, rate: 1.0, range: 2.3, radius: .5, height: 1.75, structMult: .75 },

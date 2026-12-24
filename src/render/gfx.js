@@ -17,7 +17,7 @@ T.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
   return mix(col, fc * bright, clamp(f, 0.0, 1.0));
  }
 #endif`;
-T.ShaderChunk.fog_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb = sfFog(gl_FragColor.rgb, vFogW, 1.0);\n#endif';
+T.ShaderChunk.fog_fragment = '#ifdef USE_FOG\n if (any(isnan(gl_FragColor.rgb)) || any(isinf(gl_FragColor.rgb))) gl_FragColor.rgb = vec3(.08);\n gl_FragColor.rgb = sfFog(gl_FragColor.rgb, vFogW, 1.0);\n#endif';
 const FOGU = ['uFogCol', 'uFogSun', 'uFogK', 'uSunDir', 'uStorm'];
 export const patchFog = (sh, more = []) => { for (const k of [...FOGU, ...more]) sh.uniforms[k] = G[k]; };
 export function fogMat(m, fn, key) { m.fog = true; m.onBeforeCompile = sh => { patchFog(sh); fn && fn(sh); }; m.customProgramCacheKey = () => key || (fn ? fn.toString().length + m.type : 'fog' + m.type); return m; }
@@ -38,7 +38,7 @@ const WORLD_MAP = `
  float lay = floor(vAux.x + .5); vec4 wt = texture(uArr, vec3(vUvW, lay)); gRM = uRM[int(lay)]; gLum = dot(wt.rgb, vec3(.35, .5, .15)); diffuseColor.rgb *= wt.rgb;
 `;
 const WORLD_NORMAL = `
- { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float hx = dFdx(gLum), hy = dFdy(gLum); vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1); vec3 gr = sign(det) * (hx * r1 + hy * r2); float fall = 1.0 - smoothstep(18.0, 60.0, length(vViewPosition)); normal = normalize(abs(det) * normal - gr * .045 * gRM.z * fall * (gl_FrontFacing ? 1.0 : -1.0)); }
+ { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float hx = dFdx(gLum), hy = dFdy(gLum); vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1); vec3 gr = sign(det) * (hx * r1 + hy * r2); float fall = 1.0 - smoothstep(18.0, 60.0, length(vViewPosition)); vec3 nn = abs(det) * normal - gr * .045 * gRM.z * fall * (gl_FrontFacing ? 1.0 : -1.0); float nl = dot(nn, nn); if (nl > 1e-28) normal = nn / sqrt(nl); }
 `;
 export function worldMat(o = {}) {
   const { rim = 0, ghost = false, ...p } = o; const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, fog: true, ...p }); m.userData.rim = { value: new T.Color(0, 0, 0) }; m.userData.flash = { value: new T.Vector4(1, 1, 1, 0) };

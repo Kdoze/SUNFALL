@@ -20,17 +20,18 @@ async function boot() {
   const menu = app.menu = new Menu(ui, store, { eng, audio, input, scene, play: o => start({ mode: 'match', ...o }), watch: o => start({ mode: 'watch', ...o }), train: o => start({ mode: 'train', ...o }) });
   const end = () => { if (ses) { ses.dispose(); ses = null; } scene.enter('home'); audio.menu(true); };
   async function start(o) {
-    menu.hide(); audio.menu(false); veil(o.mode === 'train' ? 'Preparando os bonecos' : 'Preparando a fronteira'); await wait(60); const k = o.level || store.settings.difficulty, lv = k === 'adaptativa' ? store.adapt : DIFF_LEVEL[k] ?? 1; scene.leave(); if (o.mode !== 'watch') input.lock();
+    menu.hide(); audio.menu(false); veil(o.mode === 'train' ? 'Preparando os bonecos' : 'Preparando a fronteira'); await wait(60); const k = o.level || store.settings.difficulty, lv = k === 'adaptativa' ? store.adapt : DIFF_LEVEL[k] ?? 1; scene.leave(); if (o.mode !== 'watch') input.lock(); if (store.settings.autoFull) input.full();
     ses = app.ses0 = new Session(eng, { ...o, level: k, levelN: lv, skills: [lv, lv], store, input, hud, audio, onEnd: sum => { const w = o.mode === 'watch'; if (!w && sum.ranked) Object.assign(sum, record(sum)); end(); if (w) menu.show('home'); else menu.show('result', sum); }, onQuit: () => { const s = ses, ab = o.mode === 'match' && !s.sim.over && s.sim.time > 60; let sum = null; if (ab) { sum = s.summary(); sum.win = false; sum.perf = Math.min(sum.perf, .2); Object.assign(sum, record(sum)); } end(); if (sum) menu.show('result', sum); else menu.show('home'); } }); eng.mode = ses; eng.setFov(store.settings.fov); await wait(120); unveil();
   }
   const vl = h('div', 'load out', '<div><h1>SUNFALL</h1><p></p></div>'); document.body.append(vl); const veil = t => { vl.querySelector('p').textContent = t; vl.classList.remove('out'); }, unveil = () => vl.classList.add('out');
   // Mouse: um clique no cenário assume o controle; perder a captura pausa a partida
-  document.addEventListener('mousedown', e => { if (!ses || ses.paused || ses.sim.over || input.locked || e.button) return; if (ses.ui && ses.ui !== 'wheel') return; if (e.target.closest('.panel,.dev,.vote,.btn')) return; input.lock(); });
+  document.addEventListener('mousedown', e => { if (!ses || ses.paused || ses.sim.over || input.locked || e.button) return; if (ses.ui && ses.ui !== 'wheel') return; if (e.target.closest('.panel,.dev,.vote,.btn')) return; input.lock(); if (store.settings.autoFull) input.full(); });
   input.onUnlock = () => { if (ses && ses.live && ses.mode !== 'watch' && !ses.ui && !ses.paused && !ses.sim.over && !ses.player.auto) hud.P.pause(true); };
   input.onEsc = () => { if (!ses || ses.sim.over) return; if (ses.mode === 'watch' && input.locked) { input.unlock(); return; } hud.P.esc(); };
-  addEventListener('keydown', e => { if (ses && hud.P.vote && /^Numpad[123]$/.test(e.code)) hud.P.pickLane(['top', 'mid', 'bot'][+e.code[6] - 1]); });
+  addEventListener('keydown', e => { const l = { ArrowUp: 'top', ArrowRight: 'mid', ArrowDown: 'bot', Numpad1: 'top', Numpad2: 'mid', Numpad3: 'bot' }[e.code]; if (ses && hud.P.vote && l) hud.P.pickLane(l); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { save(true); if (ses && ses.mode !== 'watch' && !ses.paused && !ses.sim.over && !ses.player.auto) hud.P.pause(true); } });
-  addEventListener('beforeunload', e => { save(true); if (ses && ses.mode === 'match' && !ses.sim.over && ses.sim.time > 60) { e.preventDefault(); e.returnValue = ''; } });
+  addEventListener('beforeunload', e => { save(true); if (ses && !ses.sim.over && ses.mode !== 'watch') { e.preventDefault(); e.returnValue = ''; } });
+  eng.onAuto = () => { save(); if (ses) hud.toast('Qualidade reduzida para manter a fluidez. Ajuste em Configurações → Vídeo.'); };
   scene.setAgent(store.profile.last in FALL ? store.profile.last : 'silas'); scene.enter('home'); eng.start(); menu.show('home'); menu.hide(); prog(1, 'Tudo pronto'); globalThis.SUNFALL = app;
   const go = btn('Entrar', async () => { try { audio.unlock(); audio.menu(true); } catch (e) { console.error(e); } ld.classList.add('out'); menu.show('home'); setTimeout(() => ld.remove(), 800); }, 'gold'); msg.replaceWith(go); go.focus();
 }

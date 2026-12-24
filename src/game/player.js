@@ -5,6 +5,8 @@ import { firstUnit, shotOrigin } from '../sim/combat.js';
 const V = new T.Vector3(), D = {}, D2 = {}, HIT = {}, OUT = {}, O = {}, S = Math.sin;
 const EDGE = ['jump', 'dash', 'reload', 'melee', 'interact', 'recall'];
 
+// Tab fica de fora para não prender o Alt + Tab
+const GRAB = ['Escape', 'ControlLeft', 'ShiftLeft', 'Space', 'Digit1', 'Digit2', 'Digit3', 'Digit4', ...[...'WASDQERFBMGVZXCNT'].map(k => 'Key' + k)];
 export class Input {
   constructor(canvas, store) {
     this.canvas = canvas; this.store = store; this.down = new Set(); this.on = {}; this.mx = 0; this.my = 0; this.lmb = false; this.rmb = false; this.locked = false; this.enabled = false; this.cap = null; this.map = {}; this.remap();
@@ -19,6 +21,8 @@ export class Input {
   mouse(e, dn) { if (this.cap && dn && e.button > 0) { e.preventDefault(); const f = this.cap; this.cap = null; f('Mouse' + e.button); return; } if (!this.locked) return; if (e.button === 0) { this.lmb = dn; if (dn && this.onFire) this.onFire(); } else if (e.button === 2) { this.rmb = dn; if (dn && this.onAim) this.onAim(); } else this.act(this.map['Mouse' + e.button], dn); e.preventDefault(); }
   act(A, dn) { if (!A) return; for (const k of A) { if (dn) { if (this.down.has(k)) continue; this.down.add(k); } else if (!this.down.delete(k)) continue; if (this.enabled && this.onAct) this.onAct(k, dn); } }
   release() { const L = [...this.down]; this.down.clear(); this.lmb = this.rmb = false; if (this.onAct) for (const k of L) this.onAct(k, false); }
+  // Tela cheia com captura de teclado: impede que Ctrl + W (agachar + avançar) feche a aba no Chrome e no Edge.
+  full(on = true) { const D = document; if (!on) { if (D.fullscreenElement) D.exitFullscreen().catch(() => {}); return; } const lock = () => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(GRAB).catch(() => {}); }; if (D.fullscreenElement) return lock(); const f = D.documentElement.requestFullscreen; if (!f) return; try { const p = f.call(D.documentElement); if (p && p.then) p.then(lock, () => {}); } catch { /* sem tela cheia */ } }
   lock() { if (this.locked) return; try { const p = this.canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { const q = this.canvas.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch { /* sem captura */ } }); } catch { /* navegador sem captura do mouse */ } }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
 }

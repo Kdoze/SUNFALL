@@ -219,10 +219,10 @@ export class Sim {
   }
   // Cartaz de “Procurado”: só muda o prêmio, nunca os atributos ou a visibilidade do alvo.
   wantedPrice(a) {
-    const mean = this.agents.reduce((s, q) => s + (q === a ? 0 : q.totalGold), 0) / Math.max(1, this.agents.length - 1), lead = this.time > 240 ? a.totalGold / Math.max(1, mean) - 1 : 0; const L = (arr, v) => arr.filter(x => v >= x).length; a.lead = lead;
-    const n = Math.max(L(WANTED.streak, a.streak), L(WANTED.lead, lead)); a.wantedNext = n; return n ? Math.min(WANTED.max, Math.max(0, a.streak - 1) * WANTED.perStreak + Math.max(0, lead - .15) * WANTED.leadGold + this.time / 60 * 3) : 0;
+    const mean = this.agents.reduce((s, q) => s + (q === a ? 0 : q.totalGold), 0) / Math.max(1, this.agents.length - 1), lead = this.time > WANTED.leadFrom ? a.totalGold / Math.max(1, mean) - 1 : 0; const L = (arr, v) => arr.filter(x => v >= x).length; a.lead = lead;
+    const n = Math.max(L(WANTED.streak, a.streak), L(WANTED.lead, lead)); a.wantedNext = n; return n ? Math.min(WANTED.max, WANTED.min + Math.max(0, a.streak - WANTED.streak[0] + 1) * WANTED.perStreak + Math.max(0, lead - WANTED.lead[0]) * WANTED.leadGold + this.time / 60 * 3) : 0;
   }
-  stepWanted() { for (const a of this.agents) { if (!a.alive) continue; const p = this.wantedPrice(a), n = a.wantedNext; a.price = Math.round(p / 5) * 5; if (n > (a.wanted || 0)) { const first = !a.wanted; a.wanted = n; this.emit('wanted', { u: a, level: n, price: a.price, first, lead: a.lead > .22 && a.streak < 3 }); } else a.wanted = n; } }
+  stepWanted() { for (const a of this.agents) { if (!a.alive) continue; const p = this.wantedPrice(a), n = a.wantedNext; a.price = Math.round(p / 5) * 5; if (n > (a.wanted || 0)) { const first = !a.wanted; a.wanted = n; this.emit('wanted', { u: a, level: n, price: a.price, first, lead: a.streak < WANTED.streak[0] }); } else a.wanted = n; } }
   multi(k) { k.mk = this.time - (k.mkT || -99) < 9 ? (k.mk || 1) + 1 : 1; k.mkT = this.time; return k.mk; }
   killStructure(u, src) {
     u.col.off = true; const tm = 1 - u.team, g = ECON.structure[u.kind2]; this.teams[u.team].structsLost++; for (const a of this.agents) if (a.team === tm) { const n = dist2(a.x, a.z, u.x, u.z) < 45; this.gain(a, g * (n ? 1 : .5), n ? 'estrutura' : ''); if (n) { a.rec.objectives++; a.rec.structKills++; } }
@@ -258,9 +258,10 @@ export class Sim {
     if (!this.over && t >= this.nextWave) { this.nextWave += WAVE.every; spawnWave(this); }
     this.nav.update(3); if (this.tickN % 8 === 0) this.updateVision(); if (this.tickN % 30 === 0) this.stepWanted(); for (const T of this.teams) if (T.mind && (this.tickN + T.id * 7) % 15 === 0) T.mind.update(dt * 15);
     this.stepLifts(dt); this.train.step(dt); this.mapEvents.step(dt); stepBosses(this, dt); stepCamps(this, dt); stepPickups(this, dt); this.stepPads();
-    for (const a of this.agents) { if (a.brain) a.brain.update(dt); this.stepAgent(a, dt); }
-    for (let i = 0; i < this.units.length; i++) {
-      const u = this.units[i]; if (!u.alive) continue; if (u.kind === 'agent') continue; if (u.statuses.length || u.shields.length) { tickStatus(this, u, dt); if (!u.alive) continue; } if (u.push) { stepPush(this, u, dt); continue; }
+    // A ordem se inverte a cada passo: nenhuma equipe age sempre primeiro
+    const rev = this.tickN & 1, A = this.agents, U = this.units, nU = U.length; for (let j = 0; j < A.length; j++) { const a = A[rev ? A.length - 1 - j : j]; if (a.brain) a.brain.update(dt); this.stepAgent(a, dt); }
+    for (let j = 0; j < nU; j++) {
+      const u = U[rev ? nU - 1 - j : j]; if (!u.alive) continue; if (u.kind === 'agent') continue; if (u.statuses.length || u.shields.length) { tickStatus(this, u, dt); if (!u.alive) continue; } if (u.push) { stepPush(this, u, dt); continue; }
       if (u.kind === 'troop') stepTroop(this, u, dt); else if (u.kind === 'structure') stepStructure(this, u, dt); else if (u.kind === 'mob') stepMob(this, u, dt);
       else if (u.kind === 'summon') { if (t > u.until || !u.owner) { this.expire(u); continue; } u.thinkT -= dt; if (u.thinkT <= 0) { const d = Math.max(dt, u.every || dt); u.thinkT = u.every; u.think(u, d); } }
     }

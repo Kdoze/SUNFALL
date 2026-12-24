@@ -33,10 +33,16 @@ export class Engine {
   start() { const f = t => { this.raf = requestAnimationFrame(f); if (this.st.fpsCap) { const m = 1000 / this.st.fpsCap - .6; if (t - this.last < m) return; } const raw = (t - this.last) / 1000; this.last = t; if (raw <= 0) return; this.frame(Math.min(.1, raw), raw); }; this.last = performance.now(); this.raf = requestAnimationFrame(f); }
   frame(dt, raw = dt) {
     const c0 = performance.now(); this.ms = damp(this.ms, raw * 1000, 3, dt); this.fps = 1000 / Math.max(1, this.ms); if (this.mode) this.mode.frame(dt); if (this.ready && !this.hold) this.render(dt); this.stat.cpu = damp(this.stat.cpu, performance.now() - c0, 4, dt);
-    // Resolução dinâmica: só reage a quedas sustentadas
-    if (this.st.dyn && this.ready && !document.hidden) { this.dynT += dt; if (this.dynT > 1.6) { this.dynT = 0; const tgt = this.st.fpsCap ? 1000 / Math.min(60, this.st.fpsCap) : 16.7; const o = this.k; if (this.ms > tgt * 1.22) this.k = Math.max(.55, this.k - .1); else if (this.ms < tgt * 1.04 && this.k < 1) this.k = Math.min(1, this.k + .05); if (o !== this.k) this.resize(); } }
+    // Resolução dinâmica: só reage a quedas sustentadas e, se subir causar nova queda, espera antes de tentar outra vez
+    if (this.st.dyn && this.ready && !document.hidden) {
+      this.dynT += dt; this.dynW = Math.max(0, (this.dynW || 0) - dt); if (this.dynT > 1.6) {
+        this.dynT = 0; const tgt = this.st.fpsCap ? 1000 / Math.min(60, this.st.fpsCap) : 16.7, o = this.k, slow = this.ms > tgt * 1.22; if (slow) { if (this.dynUp) { this.dynW = 45; this.dynUp = 0; } this.k = Math.max(.55, this.k - .1); } else if (this.ms < tgt * 1.04 && this.k < 1 && !this.dynW) { this.k = Math.min(1, this.k + .05); this.dynUp = 1; } else this.dynUp = 0; if (o !== this.k) this.resize();
+        // Computador lento mesmo na resolução mínima: baixa a qualidade uma vez, se o jogador nunca a escolheu
+        this.slowN = slow && this.k <= .55 ? (this.slowN || 0) + 1 : 0; if (this.slowN > 4 && this.st.qAuto && this.qn !== 'baixa') { this.slowN = 0; this.st.quality = 'baixa'; this.setQuality('baixa'); if (this.onAuto) this.onAuto(); }
+      }
+    }
   }
   render(dt) {
-    const cam = this.cam; G.uTime.value += dt; cam.updateMatrixWorld(); cam.getWorldDirection(this.fw); this.focus.copy(cam.position).addScaledVector(this.fw, 36); this.sky.update(this.minute, this.focus, this.eclipse, dt); this.post.exposure = this.sky.S.ex; this.post.grade.copy(this.sky.S.gr); this.W.update(dt, cam, this.sim || null, this.sky.night); this.mfx.update(dt, cam, this.sim, this.minute); this.fx.update(dt, cam); this.r.info.reset(); this.post.render(this.scene, cam); this.stat.calls = this.r.info.render.calls; this.stat.tris = this.r.info.render.triangles;
+    const cam = this.cam; G.uTime.value += dt; cam.updateMatrixWorld(); cam.getWorldDirection(this.fw); this.focus.copy(cam.position).addScaledVector(this.fw, 36); this.sky.update(this.minute, this.focus, this.eclipse, dt); this.post.exposure = this.sky.S.ex; this.post.grade.copy(this.sky.S.gr); this.W.update(dt, cam, this.sim || null, this.sky.night); this.mfx.update(dt, cam, this.sim, this.minute); this.fx.update(dt, cam); const sm = this.r.shadowMap; sm.autoUpdate = this.q.shadow >= 2048; if (!sm.autoUpdate) sm.needsUpdate = !(this.fN = (this.fN || 0) + 1 & 1); this.r.info.reset(); this.post.render(this.scene, cam); this.stat.calls = this.r.info.render.calls; this.stat.tris = this.r.info.render.triangles;
   }
 }

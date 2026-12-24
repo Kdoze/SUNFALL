@@ -1,0 +1,94 @@
+# SUNFALL — The Last Frontier
+
+Jogo 3D de tiro em terceira pessoa com estrutura de MOBA. Você e cinco bots defendem o Coração Solar da sua equipe contra seis bots adversários, em Aramonte, uma fronteira de faroeste industrial iluminada por um sol partido.
+
+Roda no navegador do computador, sem instalação, sem conta e sem servidor. O progresso fica salvo no próprio navegador.
+
+## Jogar
+
+**No GitHub Pages:** em *Settings → Pages*, escolha *Deploy from a branch*, ramo `main`, pasta `/ (root)`. O endereço fica no formato `https://<usuario>.github.io/SUNFALL/`.
+
+**No seu computador:** o jogo usa módulos JavaScript, que o navegador não carrega por `file://`. Com o Node instalado:
+
+```bash
+node tools/serve.mjs
+```
+
+Depois abra `http://localhost:8080`. Use Chrome, Edge ou Firefox atualizados, com WebGL 2, teclado e mouse.
+
+## Controles
+
+Todas as teclas podem ser trocadas em *Configurações → Controles*.
+
+| Tecla | Ação | Tecla | Ação |
+|---|---|---|---|
+| WASD | Mover | E | Interagir (trem, baús, tirolesas, reviver) |
+| Mouse | Mirar | R | Recarregar |
+| Botão esquerdo | Atirar | F | Corpo a corpo |
+| Botão direito | Mira precisa | Q | Trocar o ombro da câmera |
+| Shift | Esquiva (gasta stamina) | B | Loja |
+| Espaço | Saltar, salto duplo, salto na parede | Tab | Placar |
+| Ctrl | Agachar e deslizar | M | Mapa |
+| 1, 2, 3 | Habilidades | G | Roda de ordens |
+| 4 | Suprema | V | Marcar um ponto |
+| Z | Voltar à base | Esc | Pausa |
+
+Segure X e aperte 1 a 4 para evoluir uma habilidade quando houver ponto disponível.
+
+Em *Configurações → Vídeo*, a opção *Tela cheia ao iniciar a partida* vem ligada: fora dela, o navegador fecha a aba com Ctrl + W. No Firefox, use C para agachar.
+
+## Como se vence
+
+Cada rota tem três estruturas: Sentinela, Guardião Mecânico e Bastião. Derrube as três de uma rota para expor os dois geradores; sem geradores, o Coração Solar fica vulnerável. Estruturas longe das suas tropas resistem quase totalmente ao dano.
+
+Dinheiro (Aetherium) vem de tropas, criaturas, baús, eliminações e objetivos. O Trem do Eclipse chega aos 8 minutos: a equipe que o capturar escolhe a rota por onde ele avança com seus canhões. O Colosso de Ferro e a Serpente Solar dão bônus a quem os derrota.
+
+## O que tem dentro
+
+- 17 agentes, cada um com arma, passiva, três habilidades e suprema próprias.
+- 52 equipamentos em quatro categorias, com até 12 espaços.
+- 11 bots que enxergam, ouvem, lembram, erram, conversam e fazem planos em equipe, em quatro dificuldades mais a adaptativa.
+- Três rotas, regiões neutras, túneis, trilhos aéreos, dois chefes e cinco eventos dinâmicos.
+- Ranking offline, histórico, estatísticas e análise da partida com sugestões.
+- Campo de treinamento e modo observador, em que os 12 agentes são bots e dá para ver rotas, percepção e influência da IA.
+
+## Ferramentas de desenvolvimento
+
+O jogo não tem etapa de compilação: o que está no repositório é o que roda. A simulação não depende do navegador, então as partidas podem ser jogadas no terminal.
+
+```bash
+node tools/tests.mjs
+```
+
+Testes das regras, dos dados e da Kdoze.
+
+```bash
+node tools/simulate.mjs 4 2 100
+```
+
+Partidas completas com 12 bots: quantidade, dificuldade (0 a 3) e semente. Mostra duração, vencedor, bots presos ou parados, aglomeração, perseguições longas e desempenho por agente.
+
+```bash
+node tools/duels.mjs kdoze
+```
+
+Duelos do agente contra todos os outros.
+
+## Organização
+
+| Pasta | Conteúdo |
+|---|---|
+| `src/data` | Números do jogo: agentes, itens, economia, estruturas, dificuldades e falas |
+| `src/sim` | Regras: combate, movimento, habilidades, tropas, objetivos e eventos |
+| `src/ai` | Percepção, decisões, planos de equipe, mira e compras dos bots |
+| `src/world` | Terreno, construções, colisão e malha de navegação |
+| `src/render` | Modelos, animação, efeitos, céu e pós-processamento |
+| `src/audio` | Som e trilha gerados em tempo real |
+| `src/ui` | Menus, HUD, loja, mapa, resultados e configurações |
+| `src/game` | Câmera, controles do jogador e sessão |
+
+O estado de cada parte está em [PROGRESSO.md](PROGRESSO.md).
+
+## Créditos
+
+Modelos, texturas, sons e música são gerados por código. Bibliotecas e fontes de terceiros, incluídas em `vendor`: [three.js](https://threejs.org) (MIT) e as fontes Rye, Barlow e Barlow Condensed (SIL Open Font License).
