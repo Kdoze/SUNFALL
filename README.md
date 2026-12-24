@@ -31,7 +31,9 @@ Todas as teclas podem ser trocadas em *Configurações → Controles*.
 | Ctrl | Agachar e deslizar | M | Mapa |
 | 1, 2, 3 | Habilidades | G | Roda de ordens |
 | 4 | Suprema | V | Marcar um ponto |
+| 5, 6, 7 | Itens ativos | T | Usar a Bênção da Serpente |
 | Z | Voltar à base | Esc | Pausa |
+| H | Inspecionar a arma | J | Provocação |
 
 Segure X e aperte 1 a 4 para evoluir uma habilidade quando houver ponto disponível.
 

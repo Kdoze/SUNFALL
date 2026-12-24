@@ -7,6 +7,7 @@ import { LANES } from './terrain.js';
 const X0 = -384, Z0 = -284, W = 768, D = 568, MAXR = 12, STEP = .62, SLOPE = 1.05;
 const DX = [1, -1, 0, 0], DZ = [0, 0, 1, -1];
 
+const GR = {};
 export class NavMesh {
   constructor(map) {
     this.map = map; this.queue = []; this.stats = { searches: 0, fails: 0 };
@@ -88,7 +89,7 @@ export class NavMesh {
           for (let m = start[c + 1] - 1; m >= start[c]; m--) if (ys[m] < y - .5) { hit = m; break; }
           if (cell.length && this.blocked(cell, cx, cz, y + .3, y + 1.8, .3)) break;
           if (hit < 0) continue;
-          const dy = y - ys[hit]; if (dy > 14) break;
+          const dy = y - ys[hit]; if (dy > 14) break; if (col.ground(cx, cz, y + .2, .4, .12, GR) > ys[hit] + .7) continue; // há piso ali: não é uma borda
           if (dy < STEP) break;
           const q = poly[hit]; if (q === p) break;
           const key = p + ':' + q + ':' + ((i + j) >> 2);
@@ -134,10 +135,11 @@ export class NavMesh {
     for (let r = 0; r <= rad; r++) {
       for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
         if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r || i < 0 || j < 0 || i >= W || j >= D) continue;
-        const c = j * W + i;
-        for (let s = this.start[c]; s < this.start[c + 1]; s++) { const dy = this.ys[s] - y, d = r * 1.2 + (dy > 0 ? dy * 2.4 : -dy); if (d < bd) { bd = d; best = this.poly[s]; } }
+        const c = j * W + i, h = r ? Math.hypot(X0 + i + .5 - x, Z0 + j + .5 - z) * 1.2 : 0;
+        // Piso acima custa mais que piso abaixo; mais de um degrau abaixo é outro andar
+        for (let s = this.start[c]; s < this.start[c + 1]; s++) { const dy = this.ys[s] - y, d = h + (dy > 0 ? dy * 2.4 : dy > -1.4 ? -dy : -dy * 3 - 2.8); if (d < bd) { bd = d; best = this.poly[s]; } }
       }
-      if (best >= 0 && bd < r * 1.2 + 1.5) break;
+      if (best >= 0 && bd < r * 1.2 + .9) break;
     }
     return best;
   }

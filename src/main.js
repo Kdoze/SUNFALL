@@ -13,6 +13,7 @@ const $ = s => document.querySelector(s), wait = (t = 0) => new Promise(r => set
 const prog = (p, t) => { bar.style.width = Math.round(p * 100) + '%'; if (t) msg.textContent = t; };
 
 async function boot() {
+  if (matchMedia('(any-pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) await new Promise(ok => { const m = h('div', 'err', '<b>SUNFALL foi feito para computador.</b><br>É preciso teclado e mouse para jogar. Abra este endereço em um computador.<br>'); m.append(btn('Abrir mesmo assim', () => { m.replaceWith(msg); ok(); })); msg.replaceWith(m); });
   const store = load(), canvas = $('#c'), ui = $('#ui'); const test = document.createElement('canvas').getContext('webgl2'); if (!test) throw new Error('webgl'); const lose = test.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
   const eng = new Engine(canvas, store.settings); await Promise.all(['400 20px Rye', '700 20px "Barlow Condensed"', '600 20px "Barlow Condensed"', '400 20px Barlow'].map(f => document.fonts.load(f).catch(() => {}))); await eng.load((p, t) => prog(p * .9, t));
   prog(.88, 'Fotografando os agentes'); await portraits(eng, k => prog(.88 + k * .08)); const audio = new GameAudio(store); prog(.97, 'Afinando os instrumentos'); await wait(); await audio.prepare(k => prog(.96 + k * .03));
