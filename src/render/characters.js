@@ -201,7 +201,7 @@ function classicOutfit(b, k) {
 
 const K = {
   kdoze(b, k, skin) {
-    b.body({ fem: 1, sh: .186, sx: .19, ch: .123, bust: .096, bustScale: 1.42, bustDrape: 0, wa: .095, hp: .15, neck: .0405 });
+    b.body({ fem: 1, sh: .186, sx: .19, ch: .123, bust: .096, bustScale: 1.42, bustDrape: 0, wa: .095, hp: .162, hd: .114, neck: .0405 });
     const beach = skin === 'summer', Li = 0xbc78ff;
     if (beach) summerOutfit(b, k);
     else classicOutfit(b, k);
