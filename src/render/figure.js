@@ -39,7 +39,12 @@ export class CB extends GB {
   // Ponto da superfície do tronco no ângulo t (−π/2 = frente) e altura y, com folga e
   tp(t, y, e = 0) {
     const D = this.D, q = this.tk(y), c = C(t), s = S(t), n = q[4], sq = 1 / Math.pow(Math.pow(abs(c), n) + Math.pow(abs(s), n), 1 / n); let x = c * sq * (q[1] + e), z = s * sq * ((s < 0 ? q[2] : q[3]) + e) + q[5]; const ax = abs(x), fr = clamp01(-s * 1.7);
-    if (D.bust && fr) { const m = 1 + e * 9, cx = D.sh * .41, k = gs(ax, cx, .056 * m) + (e > .008 ? gs(ax, 0, .05) * .55 * Math.min(1, e * 60) : 0), dy = y - 1.325; z -= D.bust * Math.min(1.05, k) * Math.exp(-((dy / (dy < 0 ? .042 : .068)) ** 2)) * fr; }
+    if (D.bust && fr) {
+      const scale = D.bustScale ?? 1, m = 1 + e * 9, cx = D.sh * .41;
+      const k = gs(ax, cx, .056 * m * scale) + (e > .008 ? gs(ax, 0, .05) * (D.bustDrape ?? .55) * Math.min(1, e * 60) : 0);
+      const dy = (y - 1.325) / scale;
+      z -= D.bust * Math.min(1.05, k) * Math.exp(-((dy / (dy < 0 ? .042 : .068)) ** 2)) * fr;
+    }
     if (D.pec && fr) { const dy = y - 1.345, k = gs(ax, D.sh * .4, D.sh * .36); z -= D.pec * k * Math.exp(-((dy / (dy < 0 ? .032 : .06)) ** 2)) * fr; } if (D.abs && fr && e < .006) { z += D.abs * (gs(ax, 0, .011) * sst(1.02, 1.08, y) * sst(1.33, 1.28, y) + (gs(y, 1.115, .009) + gs(y, 1.175, .009) + gs(y, 1.235, .009)) * gs(ax, .036, .035) * .8 + gs(ax, .082, .012) * sst(1.05, 1.1, y) * sst(1.27, 1.2, y) * .8) * fr; } if (s > 0 && e < .012) z -= .007 * gs(ax, 0, .022) * sst(.98, 1.04, y) * sst(1.44, 1.38, y);
     return [x, y, z];
   }

@@ -50,36 +50,130 @@ const FW = (t, p) => { const a = sst(.02, -.16, p[1]); return [B.head, 1 - a * .
 const V0 = g => y => [-PI / 2 + g(y), PI * 1.5 - g(y)];
 const K = {
   kdoze(b, k) {
-    b.body({ fem: 1, bust: .032, wa: .1, hp: .15, neck: .0405 }); const V = 0x7928ca, Li = 0xbc78ff, O = 0x1b1622, D = b.D, X = D.sx, ink = (f, w = .003, n = 10) => { b.set('crystal', Li, .55); b.surf(n, 1, (u, v) => { const p = f(u, (v - .5) * w); return [p[0], p[1], p[2], 1]; }, { ds: true }); };
-    // Pernas: meias escuras com desenho geométrico e botas altas de salto
-    b.torso('skin', k.skin, { y0: 1.3, y1: 1.5 }).leg(1, 'cloth', 0x2a2038).leg(-1, 'cloth', 0x2a2038, { nopelvis: 1, e: .002 }).legBand(-1, .66, .02, 'leather', O, .007);
+    b.body({ fem: 1, sh: .186, sx: .19, ch: .123, bust: .096, bustScale: 1.42, bustDrape: 0, wa: .095, hp: .15, neck: .0405 });
+    const V = 0x7928ca, Li = 0xbc78ff, O = 0x1b1622, D = b.D, X = D.sx;
+    // Meias assimétricas com debrum violeta e presilha na liga do coldre
+    for (const s of [1, -1]) {
+      const h = s > 0 ? .67 : .73;
+      // Mesma divisão angular das ligas para evitar interseções na versão leve.
+      b.weight(s > 0 ? B.thR : B.thL, 1).set('skin', k.skin);
+      b.surf(16, 3, (u, v) => b.lp(s, u * PI * 2, lerp(h, .816, v)), { closed: true, flip: s > 0 });
+      b.leg(s, 'leather', O, { y0: .812, y1: .965, nopelvis: 1 })
+        .leg(s, 'cloth', 0x2a2038, { y1: h, nopelvis: 1 })
+        .legBand(s, h, .034, 'leather', O, .005)
+        .legBand(s, h + .01, .006, 'cloth', V, .01);
+    }
+    b.weight(B.thR, 1).set('leather', O);
+    b.surf(2, 4, (u, v) => b.lp(1, -1.18 + (u - .5) * .22, .668 + v * .146, .01), { ds: true });
+    b.set('metal', k.metal).at(...b.lp(1, -1.18, .74, .013), 0, -.39, PI / 4, () => {
+      b.box(0, 0, 0, .013, .013, .003, { nb: 1 });
+      b.set('crystal', Li, .65).box(0, 0, -.004, .007, .007, .002, { nb: 1 });
+    });
     for (const s of [1, -1]) { b.boot(s, O, { h: s > 0 ? .5 : .57, heel: .055, strap: k.metal, fl: .05, sole: 0x0e0a12 }); for (let i = 0; i < (s > 0 ? 4 : 5); i++) b.legBand(s, .15 + i * .078, .017, 'leather', s > 0 ? 0x3b2352 : V, .011).weight(s > 0 ? B.shR : B.shL, 1).set('metal', k.metal).at(...b.lp(s, s > 0 ? -.4 : -PI / 2 + .35, .15 + i * .078, .016), 0, s > 0 ? 0 : -.3, 0, () => { b.box(0, 0, 0, .0135, .012, .003, { b: .003 }); b.set('leather', O).box(0, 0, -.003, .007, .006, .0025, { nb: 1 }); }); }
     b.weight(B.shR, .7, B.thR, .3); { const q = b.lp(1, -PI / 2, .5, .014); b.set('metal', 0x3a3346); b.at(q[0], q[1], q[2], -PI / 2, 0, 0, () => b.loft([[-.012, .05, .058], [.006, .046, .054], [.02, .026, .03], [.026, .004]], 7, { flat: 1 })); b.set('metal', k.metal); for (const [x, y] of [[0, .012], [-.022, -.016], [.022, -.016]]) b.at(q[0] + x, q[1] + y, q[2] - .012, -PI / 2, 0, 0, () => b.loft([[0, .0095], [.042, .001]], 6)); }
-    if (!b.lo) { b.set('metal', 0x7a62a0); for (let j = 0; j < 5; j++) for (const d of [1, -1]) { b.weight(B.thR, 1); b.tube(Array.from({ length: 25 }, (_, i) => { const a = i / 24 * PI * 2; return b.lp(1, a, .555 + j * .058 + d * .028 * S(a * 2), .0015); }), .0017, 3); } }
+    if (!b.lo) { b.set('metal', 0x7a62a0); for (let j = 0; j < 3; j++) for (const d of [1, -1]) { b.weight(B.thR, 1); b.tube(Array.from({ length: 25 }, (_, i) => { const a = i / 24 * PI * 2; return b.lp(1, a, .55 + j * .049 + d * .0245 * S(a * 2), .0015); }), .0017, 3); } }
     // Short preto, cintos assimétricos com prata e corrente
-    b.torso('leather', O, { e: .008, y0: .85, y1: 1.07 }); for (const s of [1, -1]) { b.set('leather', O); b.surf(18, 4, (u, v) => { const y = .775 + v * .125, p = b.lp(s, u * PI * 2, y, .009 + (1 - v) * .004); return [...p, v < .2 ? .75 : 1, mixW(s > 0 ? B.thR : B.thL, B.hips, (y - .82) / .2)]; }, { closed: true, flip: s > 0, ds: true }); }
+    b.torso('leather', O, { e: .008, y0: .85, y1: 1.07 }); for (const s of [1, -1]) { b.set('leather', O); b.surf(18, 4, (u, v) => { const y = .804 + v * .096, p = b.lp(s, u * PI * 2, y, .009 + (1 - v) * .004); return [...p, v < .2 ? .75 : 1, mixW(s > 0 ? B.thR : B.thL, B.hips, (y - .82) / .2)]; }, { closed: true, flip: s > 0, ds: true }); }
     b.belt(O, k.metal, { y: 1.045, e: .012, h: .016 }).belt(0x3b2352, 0, { y: .985, e: .016, tilt: .024, h: .015 }); b.weight(B.hips, 1).set('metal', k.metal); for (let i = 0; i < 14; i++) { const a = i / 14 * PI * 2, p = b.tp(a, .985 + .024 * C(a), .022); b.box(...p, .0055, .0055, .0055, { b: .002 }); } b.tube(Array.from({ length: 12 }, (_, i) => { const t = i / 11, a = lerp(-PI + .5, -PI / 2 - .1, t), p = b.tp(a, 1.03 - S(t * PI) * .1, .022); return p; }), .0035, 5); if (!b.lo) for (const [d, a0, a1] of [[.15, -PI + .25, -PI / 2 + .1], [.085, -PI / 2 + .35, -.35]]) for (let i = 0; i < 15; i++) { const q = i / 14, a = lerp(a0, a1, q), c = b.tp(a, Math.max(.86, 1.02 - S(q * PI) * d), .03); b.at(c[0], 1.02 - S(q * PI) * d, c[2], 0, -a, i % 2 ? .9 : 0, () => b.box(0, 0, 0, .0028, .0068, .0045, { b: .0015 })); } b.holster(1, O, null);
-    // Cauda do casaco: dois painéis longos e assimétricos, violeta por fora, couro por dentro e barra em pontas
+    // Cauda da saia: dois painéis longos e assimétricos, violeta por fora, couro por dentro e barra em pontas
     for (const [a0, a1, y0, n] of [[.28, 1.5, .3, 5], [1.62, 2.72, .5, 4]]) { const F = e => (u, v) => { const t = lerp(a0, a1, u), z = Math.abs(((u * n) % 1) - .5) * 2, y = lerp(1.015, y0 + z * .11 + .06 * S(u * 7), v), p = b.tp(t, Math.max(.9, y), .02 + e), f = 1 + .75 * v * v + .07 * S(u * 11) * v; return [p[0] * f, y, p[2] * f + .02 * v, .82 + .3 * Math.abs(S(u * 11)), v < .1 ? [B.hips, 1] : v < .55 ? [18, 1] : [18, 1 - (v - .55) * 1.8, 19, (v - .55) * 1.8]]; }; b.set('leather', 0x2a1644); b.surf(b.lo ? 10 : 20, 8, F(.004), { flip: true }); b.set('cloth', V); b.surf(b.lo ? 10 : 20, 8, F(0), { flip: false }); if (!b.lo) { b.set('metal', k.metal); b.surf(40, 1, (u, v) => { const p = F(.007)(u, .955 + v * .045); return p; }, { ds: true }); } }
     // Faixas de tecido violeta (ossos do tecido)
     for (const [a, w, y0, c, bk] of [[.12, .15, .5, V, 20], [PI - .2, .15, .56, 0x5a2090, 21]]) { b.set('cloth', c); b.surf(6, 8, (u, v) => { const t = a + (u - .5) * w * 2.2, y = lerp(1.01, y0, v) + .02 * S(u * PI) * v, p = b.tp(t, Math.max(.9, y), .016), f = 1 + .55 * v * v + .05 * S(u * 9 + v * 3) * v; return [p[0] * f, y, p[2] * f, .9 + .2 * S(u * 9 + v * 3), v < .1 ? [B.hips, 1] : bk === 18 ? v < .55 ? [18, 1] : [18, 1 - (v - .55) * 1.8, 19, (v - .55) * 1.8] : [bk, Math.min(1, v * 2), B.hips, 1 - Math.min(1, v * 2)]]; }, { ds: true, flip: false }); }
-    // Corpete acetinado com pala de couro, barbatanas de prata e busk na frente
-    b.torso('cloth', 0x4a1a78, { e: .007, y0: 1.03, y1: 1.405 }).torso('leather', O, { e: .012, y0: 1.03, y1: 1.2, g: () => [-PI / 2 + .62, PI * 1.5 - .62], ds: true }).torso('leather', 0x20163a, { e: b.lo ? .011 : .0045, y0: b.lo ? 1.39 : 1.402, y1: 1.475 }); b.line([[-PI / 2 + .95, 1.415], [-PI / 2 + .42, 1.402], [-PI / 2, 1.352], [-PI / 2 - .42, 1.402], [-PI / 2 - .95, 1.415]], .009, 'metal', k.metal, { e: .013 }); for (const s of [1, -1]) { b.line([[-PI / 2 + s * .62, 1.035], [-PI / 2 + s * .56, 1.13], [-PI / 2 + s * .62, 1.21], [-PI / 2 + s * .8, 1.3], [-PI / 2 + s * 1.0, 1.37]], .008, 'metal', k.metal, { e: .014 }); b.line([[-PI / 2 + s * .27, 1.035], [-PI / 2 + s * .24, 1.13], [-PI / 2 + s * .3, 1.24], [-PI / 2 + s * .36, 1.36]], .006, 'cloth', V, { e: .011 }); }
-    for (let i = 0; i < 5; i++) { const y = 1.065 + i * .036, q = b.tp(-PI / 2, y, .012); b.weight(B.spine, .8, B.chest, .2).set('metal', k.metal); b.at(q[0], q[1], q[2] - .001, 0, 0, 0, () => { b.box(0, 0, 0, .017, .0042, .003, { b: .0015 }); b.set('crystal', Li, .7).box(0, 0, -.0035, .0034, .0034, .0015, { nb: 1 }); }); }
-    // Broche do portal no peito e corrente fina até o ombro
-    { const q = b.tp(-PI / 2, 1.302, .017); b.weight(B.chest, 1).set('metal', k.metal); b.tube(Array.from({ length: 17 }, (_, i) => [q[0] + C(i / 8 * PI) * .02, q[1] + S(i / 8 * PI) * .02, q[2] - .004]), .0036, 6); for (let i = 0; i < 4; i++) b.at(q[0] + C(i * PI / 2 + PI / 4) * .025, q[1] + S(i * PI / 2 + PI / 4) * .025, q[2] - .004, 0, 0, i * PI / 2 - PI / 4, () => b.box(0, 0, 0, .003, .0075, .0025, { nb: 1 })); b.set('crystal', Li, 1.1); b.at(q[0], q[1], q[2] - .003, -PI / 2, 0, 0, () => b.loft([[-.004, .0095], [.004, .0085], [.0095, .002]], 6, { flat: 1 })); if (!b.lo) for (const d of [.03, .055]) { b.set('metal', 0xe0dcec); b.tube(Array.from({ length: 12 }, (_, i) => { const t = i / 11; return b.tp(-PI / 2 - t * .95, 1.305 + t * .1 - S(t * PI) * d, .021); }), .0018, 4); } }
-    const jk = (t, y, e) => b.tp(t, y, e); b.torso('leather', 0x33195a, { e: .021, y0: 1.125, y1: 1.468, g: y => { const g = .66 + .5 * sst(1.2, 1.125, y) + .16 * sst(1.4, 1.46, y); return [-PI / 2 + g, PI * 1.5 - g]; }, ds: true }); for (const s of [1, -1]) { b.line([[-PI / 2 + s * 1.17, 1.13], [-PI / 2 + s * .8, 1.19], [-PI / 2 + s * .67, 1.28], [-PI / 2 + s * .7, 1.4], [-PI / 2 + s * .84, 1.46]], .009, 'metal', k.metal, { e: .025 }); for (let i = 0; i < 3; i++) b.stud(-PI / 2 + s * .84, 1.235 + i * .055, .0055, k.metal, { e: .026 }); } b.collar('cloth', V, { h: .082, r: .098, gap: .86, fl: .036 }).collar('leather', 0x2a1644, { h: .088, r: .103, gap: .82, fl: .04 });
-    for (const s of [1, -1]) b.arm(s, 'skin', k.skin, { y1: 1.09 }).arm(s, 'leather', 0x33195a, { e: .012, y0: s > 0 ? .94 : 1.04, cuff: .35, wrinkle: .0016, puff: .012, py: 1.41 }).armBand(s, s > 0 ? .955 : 1.055, .022, 'cloth', V, .021).armBand(s, 1.2, .009, 'metal', k.metal, .016).hand(s, O, { lay: 'leather', cuff: O, cl: .035 });
+    // Corpete coração. O mesmo contorno guia o cetim, o viés de couro e a borda de prata.
+    const front = -PI / 2, back = PI / 2;
+    const segments = b.lo ? 24 : 48;
+    const neckline = curve([[0, 1.307], [.24, 1.356], [.54, 1.383], [.83, 1.367],
+      [1.42, 1.316], [1.94, 1.303], [2.38, 1.231], [PI, 1.154]]);
+    const contour = (lay, color, e, rows, height) => {
+      b.set(lay, color);
+      b.surf(segments, rows, (u, v) => {
+        const a = (u * 2 - 1) * PI, top = neckline(Math.abs(a))[1], y = height(top, v);
+        const shade = lay === 'skin' ? 1 - .14 * sst(1.47, 1.535, y) : .87 + .13 * v;
+        return [...b.tp(front + a, y, e), shade, spineW(y)];
+      }, { raw: 1, flip: true, closed: true });
+    };
+    // A pele e o viés compartilham a borda do decote nos dois níveis de detalhe.
+    const shoulders = [1.415, 1.443, 1.468, 1.503, 1.535];
+    const rows = b.lo ? 4 : 7;
+    contour('skin', k.skin, 0, rows + shoulders.length - 1, (top, v) => {
+      const i = Math.round(v * (rows + shoulders.length - 1));
+      return i < rows ? lerp(top, shoulders[0], i / rows) : shoulders[i - rows];
+    });
+    // Mais anéis de vértices na curva superior do corpete.
+    contour('cloth', 0x58208c, .006, b.lo ? 7 : 14, (top, v) => lerp(1.035, top, v * (1.5 - .5 * v)));
+    contour('leather', O, .008, 2, (top, v) => top - .021 + .021 * v);
+    const trim = .01;
+    contour('metal', k.metal, trim, 1, (top, v) => top - .006 + .006 * v);
+    b.surf(segments, 1, (u, v) => {
+      const a = (u * 2 - 1) * PI, y = neckline(Math.abs(a))[1];
+      return [...b.tp(front + a, y, trim * (1 - v)), .9, spineW(y)];
+    }, { raw: 1, flip: true, closed: true });
+    b.torso('leather', O, { e: .013, y0: 1.04, y1: 1.145, g: V0(() => .54), ds: true });
+    for (const s of [1, -1]) {
+      const f = a => front + s * a, r = a => back + s * a;
+      b.line([[f(.54), 1.052], [f(.51), 1.15], [f(.67), 1.25], [f(.95), 1.35]], .01, 'metal', k.metal, { e: .016 });
+      b.line([[f(.23), 1.052], [f(.21), 1.15], [f(.33), 1.242], [f(.61), 1.278]], .007, 'cloth', V, { e: .013 });
+      // Alças até a gargantilha, contornando o portal nas costas
+      for (const strap of [
+        [[f(.64), 1.373], [f(.5), 1.422], [f(.39), 1.47], [f(.79), 1.532]],
+        [[r(.95), 1.277], [r(.75), 1.35], [r(.51), 1.422], [r(.57), 1.468], [r(.83), 1.531]],
+      ]) {
+        b.line(strap, .019, 'leather', O, { e: b.lo ? .008 : .006, n: b.lo ? 14 : 22 });
+        if (!b.lo) b.line(strap, .005, 'cloth', V, { e: .01, n: 22 });
+      }
+      b.stud(f(.64), 1.373, .009, k.metal, { e: .017 });
+      b.stud(r(.95), 1.277, .009, k.metal, { e: .017 });
+      b.line([[r(.2), 1.055], [r(.31), 1.131], [r(.68), 1.195]], .009, 'metal', k.metal, { e: .016 });
+    }
+    // Laço cruzado na cintura
+    for (let i = 0; i < 4; i++) {
+      const y = 1.065 + i * .038;
+      for (const s of [1, -1]) {
+        b.line([[front + s * .21, y], [front - s * .21, y + .038]], .006, 'leather', O, { e: .015 });
+        b.stud(front + s * .21, y, .005, k.metal, { e: .018 });
+      }
+    }
+    // Broche do portal no centro do decote
+    { const q = b.tp(-PI / 2, 1.302, .017); b.weight(B.chest, 1).set('metal', k.metal); b.tube(Array.from({ length: 17 }, (_, i) => [q[0] + C(i / 8 * PI) * .02, q[1] + S(i / 8 * PI) * .02, q[2] - .004]), .0036, 6); for (let i = 0; i < 4; i++) b.at(q[0] + C(i * PI / 2 + PI / 4) * .025, q[1] + S(i * PI / 2 + PI / 4) * .025, q[2] - .004, 0, 0, i * PI / 2 - PI / 4, () => b.box(0, 0, 0, .003, .0075, .0025, { nb: 1 })); b.set('crystal', Li, 1.1); b.at(q[0], q[1], q[2] - .003, -PI / 2, 0, 0, () => b.loft([[-.004, .0095], [.004, .0085], [.0095, .002]], 6, { flat: 1 })); }
+    // Luvas longas com punhos de couro e acabamento em prata
+    for (const s of [1, -1]) {
+      const h = s > 0 ? 1.245 : 1.31;
+      b.arm(s, 'skin', k.skin, { y0: h - .022 })
+        .arm(s, 'leather', 0x271537, { e: .005, y1: h })
+        .armBand(s, h, .036, 'leather', O, .009)
+        .armBand(s, h - .009, .006, 'metal', k.metal, .014)
+        .armBand(s, h + .01, .009, 'cloth', V, .014)
+        .hand(s, O, { lay: 'leather', cuff: O, cl: .035 });
+    }
     // Ombreira de espinhos no braço esquerdo, bracelete com pontas e o anel do portal nas costas
     b.pauldron(-1, 'leather', 0x241630, { k: 1.12, n: 2, trim: 0xbab4c4, riv: 0xe0dcec, rot: -.42 }); b.weight(B.uaL, .75, B.chest, .25).set('metal', 0xd8d2e2); for (const [a, l, r] of [[.1, .075, 0], [.62, .095, -.5], [.62, .095, .5], [1.05, .07, -.2], [1.05, .07, .55]]) b.at(-(X + .012), 1.425, .005, 0, 0, a, () => b.at(0, .055, r * .11, r * .7, 0, 0, () => b.loft([[-.01, .0125], [l * .5, .0075], [l, .0008]], 7)));
     b.armBand(-1, .955, .062, 'leather', O, .007).armBand(-1, .955, .012, 'crystal', Li, .012, { glow: .7 }); b.weight(B.faL, 1).set('metal', 0xd8d2e2); for (let i = 0; i < 6; i++) for (const y of [.935, .975]) { const a = i / 6 * PI * 2 + (y > .95 ? .5 : 0), q = b.ap(-1, a, y, .008); b.at(q[0], q[1], q[2], 0, a, PI / 2, () => b.loft([[-.004, .0065], [.024, .0006]], 5)); }
-    { b.set('crystal', Li, 1); const cy = 1.268, rr = .062; b.weight(B.chest, .75, B.spine, .25); for (const [a0, a1, R] of [[.35, 2.75, rr], [3.45, 5.9, rr], [1.6, 4.2, rr * .66], [4.7, 7.0, rr * .66]]) b.surf(12, 1, (u, v) => { const a = lerp(a0, a1, u), q = R + (v - .5) * .008, p = jk(PI / 2 + C(a) * q / .125, cy + S(a) * q, .0235); return [...p, 1]; }, { ds: true }); b.surf(8, 1, (u, v) => { const q = (u - .5) * .2; return [...jk(PI / 2 + (q * .5 + (v - .5) * .006) / .125, cy + q, .024), 1]; }, { ds: true }); }
-    // Bordado luminoso na coxa esquerda e linhas da pala
-    if (!b.lo) { b.weight(B.thL, 1); for (let i = 0; i < 4; i++) for (const d of [-1, 1]) ink((u, w) => b.lp(-1, -PI / 2 - .15 + d * u * (.62 - i * .1), .705 - i * .022 + u * .03 + w, .0046)); b.weight(B.chest, 1); for (const s of [-1, 1]) for (const i of [0, 1]) ink((u, w) => b.tp(-PI / 2 + s * (.2 + u * (.5 - i * .16)), 1.418 + i * .016 + S(u * PI) * .006 + w, .0066), .0026); }
+    // Tatuagem luminosa do portal, com contorno escuro para contrastar com a pele
+    const portal = (x, y, e) => [...b.tp(back + x / .14, y, e), 1, spineW(y)];
+    for (const [width, e, glow] of [[.015, .004, 0], [.007, .006, .85]]) {
+      b.set(glow ? 'crystal' : 'plain', glow ? Li : k.cloth, glow);
+      for (const [a0, a1, radius] of [[.35, 2.75, .062], [3.45, 5.9, .062], [1.6, 4.2, .041], [4.7, 7, .041]]) {
+        b.surf(18, 1, (u, v) => {
+          const a = lerp(a0, a1, u), q = radius + (v - .5) * width;
+          return portal(C(a) * q, 1.286 + S(a) * q, e);
+        }, { ds: true });
+      }
+      b.surf(10, 1, (u, v) => {
+        const q = (u - .5) * .18;
+        return portal(q * .5 + (v - .5) * width, 1.286 + q, e);
+      }, { ds: true });
+    }
+    // Bordado luminoso na meia esquerda
+    if (!b.lo) {
+      b.weight(B.thL, 1).set('crystal', Li, .55);
+      for (let i = 0; i < 4; i++) for (const d of [-1, 1]) {
+        b.surf(10, 1, (u, v) => b.lp(-1, front - .15 + d * u * (.62 - i * .1), .678 - i * .022 + u * .03 + v * .003, .0046), { ds: true });
+      }
+    }
     // Sobressaia acetinada, só do lado esquerdo, com pregas e barra de prata
-    { const P = e => (u, v) => { const t = lerp(2.55, PI * 1.5 - .16, u), hem = lerp(.4, .76, u ** .8) + .016 * Math.abs(((u * 7) % 1) - .5), y = lerp(1.02, hem, v), p = b.tp(t, Math.max(.9, y), .02 + e), f = 1 + .42 * v * (1.1 - v * .3) + .05 * S(u * 44) * v, lw = sst(.1, .55, v); return [p[0] * f - .012 * v, y, p[2] * f, .8 + .28 * Math.abs(S(u * 22)), [B.hips, 1 - lw * .75, B.thL, lw * .75]]; }; b.set('cloth', 0x5a2596); b.surf(b.lo ? 8 : 22, b.lo ? 4 : 7, P(.004), { flip: true, ds: true }); if (!b.lo) { b.set('metal', k.metal); b.surf(44, 1, (u, v) => { const q = P(.006)(u, .965 + v * .035); return [q[0], q[1], q[2], 1, q[4]]; }, { ds: true }); } }
+    { const P = e => (u, v) => { const t = lerp(2.55, PI * 1.5 - .54, u), hem = lerp(.45, .84, u ** .8) + .016 * Math.abs(((u * 7) % 1) - .5), y = lerp(1.02, hem, v), p = b.tp(t, Math.max(.9, y), .02 + e), f = 1 + .42 * v * (1.1 - v * .3) + .05 * S(u * 44) * v, lw = sst(.1, .55, v); return [p[0] * f - .012 * v, y, p[2] * f, .8 + .28 * Math.abs(S(u * 22)), [B.hips, 1 - lw * .75, B.thL, lw * .75]]; }; b.set('cloth', 0x5a2596); b.surf(b.lo ? 8 : 22, b.lo ? 4 : 7, P(.004), { flip: true, ds: true }); if (!b.lo) { b.set('metal', k.metal); b.surf(44, 1, (u, v) => { const q = P(.006)(u, .965 + v * .035); return [q[0], q[1], q[2], 1, q[4]]; }, { ds: true }); } }
     // Rosto: felino e anguloso. Olhos longos semicerrados com pupila em anel, sobrancelha preta cortada, batom escuro e sorriso torto com canino
-    b.face3({ skin: k.skin, eye: 0x7a1cff, eg: .5, ring: 0xe6c8ff, brow: 0x1a1220, ang: .3, arch: .0072, bw: .92, by: -.0022, slit: 1, lipc: 0x5a1444, lip: 1, smirk: .0034, smile: .0036, mw: .0212, fang: 1, shadow: 0x3a1068, shadowK: .95, wing: 2.6, lashK: 1.5, blush: .22, w: .95, jaw: .66, chin: .6, cheek: 1.36, nose: .64, tilt: .25, ew: .0268, eh: .0104, el: .0066, iris: .0121 });
+    b.face3({ skin: k.skin, eye: 0x7a1cff, eg: .5, ring: 0xe6c8ff, brow: 0x1a1220, ang: .3, arch: .0072, bw: .92, by: -.0022, slit: 1, lipc: 0x901448, lip: 1.14, smirk: .0038, smile: .0036, mw: .0212, fang: 1, shadow: 0x3a1068, shadowK: .95, wing: 2.6, lashK: 1.6, blush: .35, w: .95, jaw: .66, chin: .6, cheek: 1.36, nose: .64, tilt: .25, ew: .0268, eh: .0104, el: .0066, iris: .0121 });
     // Marcas de régua na maçã direita do rosto, delineado gráfico e argola no nariz
     for (let i = 0; i < 5; i++) { const x = .033 + i * .0066, y = .0575 + i * .0026; b.warpaint([[x, y, .0012], [x - .0004, y - (i % 2 ? .005 : .0092), .001]], 0x8a2cf0, .8, .0016); } for (const s of [1, -1]) b.warpaint([[s * .0665, .1085, .0016], [s * .0725, .1185, .0009]], 0x120a18, 0, .0014); b.weight(B.head, 1); b.H(() => { b.set('metal', 0xe8e4f0); b.tube(Array.from({ length: 9 }, (_, i) => { const a = -2.5 + i / 8 * 4.1; return [.0068 + C(a) * .0036, .0535 + S(a) * .0036, -.1035 - .001 * i / 8]; }), .0008, 4); });
     b.weight(B.neck, 1).set('leather', O); b.surf(20, 3, (u, v) => { const t = u * PI * 2, r = D.neck * 1.05 + (v > .1 && v < .9 ? .0045 : 0); return [C(t) * r, 1.528 + v * .018, S(t) * r + .008, v > .1 && v < .9 ? 1 : .7]; }, { closed: true, flip: true }); b.set('metal', 0xd8d2e2); for (let i = -3; i <= 3; i++) if (i) { const a = -PI / 2 + i * .36, r = D.neck * 1.05 + .004; b.at(C(a) * r, 1.537, S(a) * r + .008, 0, -a, -PI / 2, () => b.loft([[-.002, .0048], [.017, .0005]], 5)); } b.set('crystal', Li, .8); b.at(0, 1.522, -D.neck - .003, 0, 0, 0, () => b.loft([[-.013, .001], [0, .0065, .005], [.008, .001]], 6, { flat: 1 }));
