@@ -5,7 +5,8 @@ import { Player } from './player.js';
 import { clamp, clamp01, dist2, yawTo, RNG } from '../core/math.js';
 import { AGENT } from '../data/agents.js';
 import { DUOS } from '../data/chat.js';
-import { itemCost, ITEM, BUILDS } from '../data/items.js';
+import { ITEM, itemCost, canEquip } from '../data/items.js';
+import { current, nextBuy, has } from '../data/builds.js';
 import { chooseNext } from '../ai/shopping.js';
 const DT = 1 / 60;
 
@@ -18,7 +19,7 @@ export class Session {
     this.sim = new Sim(eng.world, { seed: this.seed, roster, createBrain: o.mode === 'train' ? null : createBrain, createMind: o.mode === 'train' ? null : createMind, difficulty: o.level });
     this.me = o.mode === 'watch' ? this.sim.agents[0] : this.sim.agents.find(a => a.human && !(roster[a.slot] || {}).dummy); this.team = this.me.team; this.live = true; this.ui = null; this.acc = 0; this.speed = 1; this.paused = false; this.endT = 0; this.done = false; this.hist = []; this.histT = 0; this.kcam = null; this.slow = 1;
     if (o.mode === 'train') this.setupTraining(o); this.sim.humanSees = (q, u) => this.player.sees(u); eng.sim = this.sim; eng.view.cb = this.store.settings.colorblind; eng.view.attach(this.sim, o.mode === 'watch' ? null : this.me, this.team); this.player = new Player(this, this.me); if (o.mode === 'watch') { this.player.free = { x: 0, y: 26, z: 60, follow: null }; this.player.auto = true; } else if (o.autoplay) this.player.auto = true;
-    const I = this.input; I.enabled = true; I.onAct = (k, dn) => this.act(k, dn); I.onFire = () => { if (this.player.cancelHold()) { this.player.cast = this.lastHold ?? -1; } if (!this.me.alive) this.player.specI++; }; I.onAim = () => { this.player.cancelHold(); if (!this.store.settings.holdAim) this.player.aimTog = !this.player.aimTog; if (!this.me.alive) this.player.specI--; }; this.hud = o.hud || null; this.audio = o.audio || null; if (this.hud) this.hud.attach(this); if (this.audio) this.audio.attach(this); eng.minute = 0; eng.eclipse = 0; this.voices(); this.buyT = 0;
+    const I = this.input; I.enabled = true; I.onAct = (k, dn) => this.act(k, dn); I.onFire = () => { if (this.player.cancelHold()) { this.player.cast = this.lastHold ?? -1; } if (!this.me.alive) this.player.specI++; }; I.onAim = () => { this.player.cancelHold(); if (!this.store.settings.holdAim) this.player.aimTog = !this.player.aimTog; if (!this.me.alive) this.player.specI--; }; this.hud = o.hud || null; this.audio = o.audio || null; if (this.hud) this.hud.attach(this); if (this.audio) this.audio.attach(this); eng.minute = 0; eng.eclipse = 0; this.voices(); this.buyT = 1; this.queue = [];
   }
   setupTraining(o) {
     const s = this.sim; s.nextWave = 1e9; s.mapEvents.next = 1e9; s.train.next = 1e9; s.bosses.colosso.next = s.bosses.serpente.next = 1e9; for (const c of s.camps) c.next = 1e9; this.opt = { inf: true, move: false, shoot: false, cds: true }; s.canShop = () => true; const c = o.at || { x: -206, z: 0 }; const g = {};
@@ -39,7 +40,7 @@ export class Session {
     this.player.look(rdt); this.acc += dt * this.speed * this.slow; let n = 0; const max = this.speed > 1 ? 14 : 5; while (this.acc >= DT && n < max) { eng.view.snap(); this.player.apply(); if (this.mode === 'train') this.trainStep(); sim.tick(DT); this.drain(); this.acc -= DT; n++; } if (this.acc > DT * 2) this.acc = 0; const al = clamp01(this.acc / DT);
     eng.minute = Math.min(43, sim.time / 60); eng.eclipse = sim.mapEvents.cur && sim.mapEvents.cur.k === 'eclipse' ? 1 : 0; const P = this.player; P.camera(rdt, al); eng.cam.updateMatrixWorld(); eng.view.update(dt, al, eng.cam, this.mode === 'watch' ? null : this.me); eng.view.shields && eng.view.shields(dt); const Ps = eng.post; Ps.hurt = Math.max(0, Ps.hurt - rdt * 1.6, this.me.alive && this.mode !== 'watch' ? clamp01((.3 - this.me.hp / this.me.maxHp) * 1.4) * .5 : 0); Ps.heal = Math.max(0, Ps.heal - rdt * 1.8); Ps.blur = this.store.settings.motion ? Math.max(P.dk > .3 ? P.dk * .5 : 0, 0) : 0; Ps.sat = this.me.alive || this.mode === 'watch' ? Math.min(1, Ps.sat + rdt * 2) : Math.max(.25, Ps.sat - rdt * 1.5);
     if (this.hud) this.hud.frame(rdt); if (this.audio) this.audio.frame(rdt); this.histT -= dt; if (this.histT <= 0 && !sim.over) { this.histT = 20; this.hist.push([Math.round(sim.time), Math.round(sim.teams[0].gold), Math.round(sim.teams[1].gold), sim.teams[0].kills, sim.teams[1].kills, Math.round(this.me.totalGold), Math.round(this.me.rec.dmg)]); }
-    if (this.store.settings.autoLevel && this.me.points && this.mode === 'match' && !P.auto) this.autoLevel(); if (this.store.settings.autoBuy && this.mode === 'match' && !P.auto && (this.buyT -= dt) < 0) { this.buyT = 1.5; if (sim.canShop(this.me)) this.autoBuy(); }
+    if (this.store.settings.autoLevel && this.me.points && this.mode === 'match' && !P.auto) this.autoLevel(); if (this.store.settings.autoShop && this.mode === 'match' && !P.auto && !sim.over && (this.buyT -= dt) < 0) { this.buyT = .5; if (this.ui !== 'shop' && sim.canShop(this.me)) this.autoShop(); }
     if (sim.over && !this.done) { this.endT += rdt; this.slow = this.endT < 2.5 ? .4 : 1; if (this.endT > 6.5) { this.done = true; this.o.onEnd && this.o.onEnd(this.summary()); } }
   }
   drain() { const E = this.sim.events; if (!E.length) return; const L = E.splice(0, E.length); for (const e of L) { this.eng.view.handle(e); if (e.t === 'hit') this.onHit(e); if (this.audio) this.audio.on(e); if (this.hud) this.hud.on(e); } }
@@ -47,8 +48,16 @@ export class Session {
   autoLevel() { const a = this.me, O = [3, 0, 2, 1]; for (const i of O) if (this.sim.canRank(a, i) && (i === 3 || a.abilities[i].rank <= Math.min(...[0, 1, 2].map(j => a.abilities[j].rank)) + 1)) { this.sim.rankUp(a, i); return; } for (const i of [0, 1, 2]) if (this.sim.canRank(a, i)) { this.sim.rankUp(a, i); return; } }
   // Sugestão de compra: mesma lógica usada pelos bots
   suggest() { try { const id = chooseNext({ a: this.me, sim: this.sim, p: { aggr: .5, map: .5, farm: .5, patience: .5 }, rng: this.sugR ||= new RNG(this.seed ^ 77), itemNoise: this.sugN ||= {}, diff: { tactics: .8, shop: 1 }, mind: this.sim.teams[this.team].mind }); return typeof id === 'string' ? id : id && id.id; } catch { return null; } }
-  buildOf(a) { return BUILDS[a.def.role] || BUILDS.duelista; }
-  autoBuy() { const L = (this.store.profile.loadout[this.me.def.id] || []).filter(id => ITEM[id] && !this.me.items.includes(id) && !this.me.items.some(o => ITEM[o].from === id)); const id = L[0]; if (id && this.me.gold >= itemCost(ITEM[id], this.me.items)) this.sim.buy(this.me, id); }
+  // Build em uso, fila do que a pessoa quer antes e próxima compra
+  build() { return current(this.store.profile, this.me.def.id); }
+  enqueue(id) { const i = this.queue.indexOf(id); if (i >= 0) this.queue.splice(i, 1); else this.queue.push(id); }
+  next() {
+    const me = this.me; this.queue = this.queue.filter(id => !has(id, me.items)); const n = nextBuy([...this.queue, ...this.build().items], me.items, me.gold); if (n) return n;
+    /* Build completa: segue a sugestão para esta partida */
+    const t = this.sim.time; if (!this.extra || t - this.extraT > 12 || has(this.extra, me.items)) { this.extra = this.suggest(); this.extraT = t; } const it = ITEM[this.extra]; if (!it || canEquip(it, me.items)) return null; const cost = itemCost(it, me.items); return { id: it.id, goal: it.id, cost, ok: me.gold >= cost, extra: true };
+  }
+  // Compra automática: uma por vez, sempre na loja da base, em um comerciante ou à espera do renascimento
+  autoShop() { const n = this.next(); if (!n || !n.ok || this.sim.buy(this.me, n.id)) return; if (this.hud) this.hud.bought(n); }
   summary() {
     const s = this.sim, me = this.me, win = s.winner === this.team, pick = a => { const r = a.rec, tk = Math.max(1, s.teams[a.team].kills); return { agent: a.def.id, name: a.name, human: a === me, team: a.team, k: r.kills, d: r.deaths, a: r.assists, dmg: Math.round(r.dmg), taken: Math.round(r.taken), heal: Math.round(r.heal), self: Math.round(r.selfHeal), str: Math.round(r.structDmg), strK: r.structKills, obj: r.objectives, gold: Math.round(a.totalGold), lvl: a.level, acc: r.shots ? Math.min(1, r.hits / r.shots) : 0, head: r.hits ? r.heads / r.hits : 0, part: (r.kills + r.assists) / tk, casts: r.casts, castHits: r.castHits, items: a.items.slice(), wanted: Math.round(r.wanted), troops: r.troops, camps: r.camps, chests: r.chests, streak: r.bestStreak, solo: r.soloDeaths, ints: r.interrupts, revives: r.revives, absorbed: Math.round(r.absorbed || 0), deaths: a === me ? r.deathLog.slice(-20) : undefined, goldLog: undefined }; };
     const all = s.agents.map(pick), mine = all.find(q => q.human) || all[0]; const T = all.filter(q => q.team === this.team), avg = k => T.reduce((v, q) => v + q[k], 0) / T.length || 1; const perf = clamp((mine.k + mine.a * .5) / Math.max(1, avg('k') + avg('a') * .5) * .25 + mine.dmg / avg('dmg') * .18 + (mine.heal / Math.max(400, avg('heal'))) * .08 + (mine.str + mine.obj * 700) / Math.max(1, avg('str') + avg('obj') * 700) * .17 + (1 - clamp(mine.d / Math.max(4, avg('d') * 1.6), 0, 1)) * .22, 0, 1);

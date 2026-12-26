@@ -45,10 +45,21 @@ Cada rota tem três estruturas: Sentinela, Guardião Mecânico e Bastião. Derru
 
 Dinheiro (Aetherium) vem de tropas, criaturas, baús, eliminações, objetivos e pontos de coleta: veios, caixotes de suprimentos e Ídolos Solares espalhados pelo mapa, que voltam depois de quebrados. Quem abate leva a maior parte, e o resto do time divide um butim. O Trem do Eclipse chega aos 8 minutos: a equipe que o capturar escolhe a rota por onde ele avança com seus canhões. O Colosso de Ferro e a Serpente Solar dão bônus a quem os derrota.
 
+## Builds e compra automática
+
+Cada agente tem três builds prontas, com ordem de compra dividida em começo, meio e final. Escolha uma na seleção de agente, em *Equipamentos* ou na própria loja. Com a *Compra automática* ligada (é o padrão), o jogo compra o próximo item sempre que você está na base, perto de um comerciante fora de combate ou esperando para renascer. Se o item da vez ainda não cabe no bolso, ele adianta o componente ou guarda o Aetherium.
+
+- O item seguinte e quanto falta para ele aparecem no canto da tela, abaixo do Aetherium.
+- Na loja, *Comprar antes dos outros* põe um item na frente da fila sem mexer na build.
+- Mudar uma build pronta cria uma cópia sua. São até quatro por agente.
+- *Copiar código* gera um texto curto para mandar a build a outra pessoa; quem recebe cola em *Equipamentos*.
+
 ## O que tem dentro
 
 - 17 agentes, cada um com arma, passiva, três habilidades e suprema próprias.
 - 52 equipamentos em quatro categorias, com até 12 espaços.
+- Builds prontas para cada agente e compra automática: ao chegar à base ou a um comerciante, os próximos itens entram sozinhos.
+- Trilha original que muda com o jogo: valsa de saloon no lobby, tensão na escolha das equipes e um tema de batalha para cada fase, do amanhecer ao Eclipse.
 - 11 bots que enxergam, ouvem, lembram, erram, conversam e fazem planos em equipe: jogam em dupla por rota, reforçam a que aperta e caçam quem dispara na frente, em quatro dificuldades mais a adaptativa.
 - Ondas com seis tipos de tropa, de miudezas que correm na frente a bombas rolantes que explodem nas estruturas.
 - Três rotas, regiões neutras, túneis, trilhos aéreos, dois chefes e cinco eventos dinâmicos.
@@ -86,7 +97,7 @@ Duelos do agente contra todos os outros.
 | `src/ai` | Percepção, decisões, planos de equipe, mira e compras dos bots |
 | `src/world` | Terreno, construções, colisão e malha de navegação |
 | `src/render` | Modelos, animação, efeitos, céu e pós-processamento |
-| `src/audio` | Som e trilha gerados em tempo real |
+| `src/audio` | Som e trilha gerados em tempo real; as partituras ficam em `score.js` |
 | `src/ui` | Menus, HUD, loja, mapa, resultados e configurações |
 | `src/game` | Câmera, controles do jogador e sessão |
 

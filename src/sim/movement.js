@@ -23,8 +23,10 @@ export function stepMovement(sim, a, dt) {
   const moving = mx * mx + mz * mz > .01;
   // Agachar / deslizar
   const sp = Math.hypot(a.vx, a.vz), wantC = inp.crouch && !lock;
-  if (wantC && !a.crouch && a.grounded && sp > M.slideMin && a.slideCd <= 0 && !fx.root) { a.sliding = true; a.slideCd = 1.1; const k = Math.min(sp + M.slideBoost, 13.5) / sp; a.vx *= k; a.vz *= k; sim.ev('slide', a); }
-  a.crouch = wantC; if (!wantC || !a.grounded || sp < 3.1) a.sliding = false;
+  if (wantC && !a.crouch && a.grounded && sp > M.slideMin && a.slideCd <= 0 && a.dashT <= 0 && !fx.root) { a.sliding = true; a.slideT = 0; const k = Math.min(Math.max(sp, Math.min(sp + M.slideBoost, 12.4)), 13.5) / sp; a.vx *= k; a.vz *= k; sim.ev('slide', a); }
+  a.crouch = wantC; if (!wantC || !a.grounded || sp < M.slideStop || a.dashT > 0) a.sliding = false;
+  /* A recarga só começa a contar quando o deslize termina: encadear esquiva e agachar não o prolonga */
+  if (a.sliding) a.slideCd = M.slideCd;
   // Sprint progressivo fora de combate
   const f = moving ? mx * fwdX(a.yaw) + mz * fwdZ(a.yaw) : 0;
   const canSprint = moving && f > .35 && !inp.fire && !inp.aim && !a.crouch && !a.zero && !a.fuse && !a.channel && sim.time - a.lastShot > .7 && sim.time - a.lastAgentHit > 1.6 && !a.firingSlow;
@@ -54,7 +56,10 @@ export function stepMovement(sim, a, dt) {
   else if (a.grounded) {
     if (a.sliding) {
       const n = terrain.normal(a.x, a.z, G); if (!a.gcol) { a.vx += n.x * 15 * dt; a.vz += n.z * 15 * dt; }
-      const s = Math.hypot(a.vx, a.vz), k = Math.max(0, s - (M.slideFriction + s * .32) * dt) / (s || 1); a.vx = a.vx * k + mx * 5 * dt; a.vz = a.vz * k + mz * 5 * dt;
+      /* O comando só curva a trajetória, nunca empurra; ladeira abaixo dura mais, mas o atrito cresce até parar */
+      let s = Math.hypot(a.vx, a.vz) || 1; const down = a.gcol ? 0 : (n.x * a.vx + n.z * a.vz) / s, hill = down > .1; a.slideT += dt * (hill ? M.slideDown : 1); const over = Math.max(0, a.slideT - M.slideTime); let ux = a.vx / s, uz = a.vz / s;
+      if (moving) { const c = ux * mz - uz * mx, al = ux * mx + uz * mz, r = clamp(Math.abs(al) > .999 ? 0 : Math.atan2(c, al), -M.slideTurn * dt, M.slideTurn * dt), q = Math.cos(r), w = Math.sin(r), x = ux * q - uz * w; uz = ux * w + uz * q; ux = x; if (al < -.3) s = Math.max(0, s - 9 * dt); }
+      s = Math.min(14, Math.max(0, s - (M.slideFriction + s * M.slideDrag + over * 16) * dt)); a.vx = ux * s; a.vz = uz * s;
     } else {
       const ctl = a.knockT > 0 ? .25 : 1;
       const tx = mx * speed, tz = mz * speed, dx = tx - a.vx, dz = tz - a.vz, d = Math.hypot(dx, dz), ac = (moving ? M.accel : M.accel * .85) * dt * ctl, k = d > ac ? ac / d : 1;
@@ -134,16 +139,16 @@ export function ridePos(sim, r, o) {
 }
 function stepRide(sim, a, dt, lock) {
   const r = a.ride, o = {}; r.t += dt;
-  const spd = (r.kind === 'zip' ? M.zipSpeed : M.railSpeed) * clamp(r.t * 1.4, .15, 1);
-  r.d += r.dir * spd * dt;
   const lim = r.kind === 'zip' ? [0, r.zip.len] : sim.railRange(r.lane, a.team);
   const end = r.stop !== undefined ? (r.dir > 0 ? Math.min(lim[1], r.stop) : Math.max(lim[0], r.stop)) : (r.dir > 0 ? lim[1] : lim[0]);
+  /* Embala depois do engate e freia nos últimos metros */
+  const T0 = M.grabTime, ac = clamp((r.t - T0) / .85, 0, 1), left = Math.abs(end - r.d), spd = (r.kind === 'zip' ? M.zipSpeed : M.railSpeed) * (r.t < T0 ? .12 : .22 + .78 * ac * (2 - ac)) * clamp(.42 + left / 16, .42, 1); r.d += r.dir * spd * dt;
   const done = r.dir > 0 ? r.d >= end : r.d <= end; if (done) r.d = end;
-  ridePos(sim, r, o); const k = clamp(r.t / .35, 0, 1);
-  const ox = a.x, oz = a.z, oy = a.y; a.x = r.fx + (o.x - r.fx) * k; a.y = r.fy + (o.y - r.fy) * k; a.z = r.fz + (o.z - r.fz) * k;
-  if (k >= 1) { a.vx = (a.x - ox) / dt; a.vz = (a.z - oz) / dt; a.vy = clamp((a.y - oy) / dt, -8, 8); }
+  ridePos(sim, r, o); const q0 = clamp(r.t / T0, 0, 1), k = q0 * (2 - q0), hop = Math.sin(q0 * Math.PI) * .22;
+  const ox = a.x, oz = a.z, oy = a.y; a.x = r.fx + (o.x - r.fx) * k; a.y = r.fy + (o.y - r.fy) * k + hop; a.z = r.fz + (o.z - r.fz) * k;
+  if (q0 >= 1) { a.vx = (a.x - ox) / dt; a.vz = (a.z - oz) / dt; a.vy = clamp((a.y - oy) / dt, -8, 8); if (!r.on) { r.on = true; a.vy = 0; sim.ev('latch', a, { kind: r.kind }); } }
   if (done || a.input.jump || lock || a.input.crouch || sim.transportOff) {
-    const cap = 15, s = Math.hypot(a.vx, a.vz), q = s > cap ? cap / s : 1; a.vx *= q; a.vz *= q; a.vy = a.input.jump ? 5 : Math.min(a.vy, 1); a.ride = null; a.dbl = true; a.jumpBuf = 0; a.lastRide = sim.time;
+    const cap = 15, s = Math.hypot(a.vx, a.vz), q = s > cap ? cap / s : 1; a.vx *= q; a.vz *= q; a.vy = a.input.jump ? 5 : Math.min(a.vy, 1); a.ride = null; a.dbl = true; a.jumpBuf = 0; if (r.on) { a.lastRide = sim.time; sim.ev('unride', a, { kind: r.kind, done }); }
   }
   return true;
 }

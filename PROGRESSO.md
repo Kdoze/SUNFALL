@@ -19,8 +19,11 @@ Estado do jogo por área. **Pronto** significa implementado e exercitado em test
 - “Procurado”: prêmio por sequência ou vantagem grande, sem alterar atributos.
 - Dano balístico e de Aetherium, Armadura e Resistência por 100/(100 + R), tiro na cabeça de 1,5x a 1,75x.
 
+- Três builds prontas por agente (13 estilos ao todo), builds próprias, código para compartilhar e compra automática na base, no comerciante e à espera do renascimento. A regra fica em `src/data/builds.js`. As builds prontas são do próprio jogo: como ele é offline, não há um servidor com builds da comunidade, e a troca entre pessoas é feita pelo código.
+
 **Agentes**
 - 16 agentes originais e Kdoze, cada um com arma, passiva, três habilidades e suprema.
+- Rostos femininos com proporções próprias: olhos, queixo, nariz e maçãs variam de uma agente para outra. A Kdoze tem pupila em anel, sobrancelha cortada, marcas de régua no rosto, corte raspado de um lado e figurino de alfaiataria.
 - Kdoze: Singularidade, Ruptura, Paradoxo Violeta, Entre o Zero e o Um, Dimensão e Passo Impossível, com testes automáticos próprios. Vida e dano foram convertidos para a escala do jogo; todos os valores estão em `src/data/agents.js`.
 
 **Bots**
@@ -33,23 +36,26 @@ Estado do jogo por área. **Pronto** significa implementado e exercitado em test
 
 **Movimento e câmera**
 - Corrida, deslize, esquiva, salto duplo, salto na parede, escalada, bordas, trilhos aéreos, tirolesas, propulsores e elevadores.
+- Deslize com fim garantido (cerca de 1,2 s no plano): o direcional só curva o movimento, esquivar encerra o deslize e há 1,25 s de espera até o próximo.
+- Trilho aéreo com salto até o cabo, encaixe do carrinho, corpo pendurado que balança com a velocidade, tiro com uma mão e salto na saída. Cada agente usa um de três jeitos de segurar.
 - Câmera sobre o ombro com troca de lado, colisão, FOV de 75 a 110 e controle de tremor.
 
 **Apresentação**
 - Mapa, personagens, feras, chefes, estruturas e trem gerados por código, com texturas pintadas por código.
 - Os 17 agentes, as tropas e os moradores foram refeitos em low poly estilizado: rostos esculpidos com olhos, sobrancelhas e boca próprios, cabelo em mechas facetadas, silhuetas distintas para mulheres e homens, roupas em camadas e armas detalhadas. O conceito visual de cada agente foi mantido. O rosto e o cabelo ficam em `src/render/sculpt.js`, o corpo e a roupa em `src/render/figure.js` e as receitas de cada personagem em `src/render/characters.js`.
-- Cada agente tem uma versão completa (11 a 23 mil triângulos) e uma leve (4 a 6 mil), trocadas conforme a distância e o zoom.
+- Cada agente tem uma versão completa (11 a 23 mil triângulos) e uma leve (4 a 7 mil), trocadas conforme a distância e o zoom.
 - Estruturas de defesa com desenho próprio por time (farol, xerife de ferro e fortim) e quatro estados de dano.
 - Marcos por região: moinhos girando, torres de perfuração, arcos de pedra, estátuas, obeliscos, rostos antigos, ossadas, vagões, acampamentos, cogumelos gigantes, canoas, cordões de luz na rua principal, balões e dois dirigíveis em ronda.
 - Ciclo visual do amanhecer ao Eclipse, sombras, oclusão ambiente, névoa, raios de sol, areia e destruição.
-- Som e trilha sintetizados, supremas com som próprio, passos inimigos priorizados e trilha que acompanha o ciclo.
+- Som sintetizado, supremas com som próprio e passos inimigos priorizados.
+- Trilha composta para o jogo, com sete temas: lobby (valsa em Sol maior), contagem, e uma faixa por fase da partida, cada uma com andamento, tom e instrumentos próprios. A partida abre com rufar, chicote e pancada, e as camadas de bateria, cordas e guitarra entram conforme o combate.
 - Menu 3D, seleção de agentes, HUD, loja, placar, mapa, roda de ordens, pausa, resultados, histórico, estatísticas, ranking, configurações e créditos.
 - Campo de treinamento e modo observador com painel de depuração da IA.
 
 ## Parcial
 
 - **Desempenho.** O custo de processamento por quadro foi medido (cerca de 2,6 ms por quadro no ambiente de testes). O cenário novo elevou a cena de 0,8–1,4 para 0,6–1,7 milhão de triângulos por quadro, sombras incluídas, com até 300 chamadas de desenho. A meta de 60 quadros por segundo ainda não foi confirmada em uma placa de vídeo real, porque os testes rodaram em renderização por software. Há quatro níveis de qualidade e resolução dinâmica.
-- **Som.** Os 133 sons foram conferidos por medição de volume, duração e distorção, mas a mixagem ainda não foi avaliada de ouvido.
+- **Som.** Os 135 sons e os sete temas da trilha foram conferidos por medição (volume, pico, afinação, equilíbrio de graves e agudos, melodia à frente do acompanhamento), mas ainda não foram avaliados de ouvido.
 - **Equilíbrio.** Medido em partidas automáticas. Um substituto do jogador (bot com mira e reação de quem joga bem) venceu 5 de 9 partidas completas no Normal, com 2,3 de KDA e 13% de ouro acima da média; antes desta rodada eram 4 de 6, KDA 5,0 e 45%. Duração média de 37 minutos e nenhum bot preso. São amostras pequenas: o percentual de cada agente e a sensação de dificuldade nas mãos de uma pessoa ainda precisam de partidas reais. A adaptativa continua ajustando o nível entre partidas.
 - **Elevadores.** Os bots não os usam; preferem escadas e propulsores.
 - **Vozes.** São murmúrios sintetizados com legenda, sem dublagem.

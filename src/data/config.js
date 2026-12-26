@@ -5,9 +5,9 @@ export const TEAMS = [
 ];
 export const MOVE = {
   radius: .45, height: 1.8, crouchH: 1.15, eye: 1.62, gravity: 21, jump: 7.6, doubleJump: 7.4, wallJump: 7.2, wallPush: 6.2,
-  accel: 62, airAccel: 17, friction: 11, slideFriction: 1.15, sprintMult: 1.42, sprintDelay: 1.0, crouchMult: .55, strafeMult: .93, backMult: .84,
+  accel: 62, airAccel: 17, friction: 11, slideFriction: 3.6, slideDrag: .3, slideTime: 1.05, slideDown: .35, slideStop: 4.2, slideTurn: 1.5, slideCd: 1.25, sprintMult: 1.42, sprintDelay: 1.0, crouchMult: .55, strafeMult: .93, backMult: .84,
   dash: 15.5, dashTime: .22, airDash: 13.5, slideMin: 5.4, slideBoost: 2.4, step: .56, mantleReach: .75, mantleMax: 2.15, ledgeMax: 2.7,
-  maxFall: 34, staminaRegen: 5.2, staminaDelay: .6, zipSpeed: 17, railSpeed: 24, waterMult: .86,
+  maxFall: 34, staminaRegen: 5.2, staminaDelay: .6, zipSpeed: 17, railSpeed: 24, grabTime: .38, waterMult: .86,
 };
 export const ECON = {
   start: 600, passive: 1.55, troopShare: 28, troopRadius: 38,
