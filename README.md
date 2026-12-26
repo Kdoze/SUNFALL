@@ -49,7 +49,8 @@ Dinheiro (Aetherium) vem de tropas, criaturas, baús, eliminações, objetivos e
 
 Cada agente tem três builds prontas, com ordem de compra dividida em começo, meio e final. Escolha uma na seleção de agente, em *Equipamentos* ou na própria loja. Com a *Compra automática* ligada (é o padrão), o jogo compra o próximo item sempre que você está na base, perto de um comerciante fora de combate ou esperando para renascer. Se o item da vez ainda não cabe no bolso, ele adianta o componente ou guarda o Aetherium.
 
-- O item seguinte e quanto falta para ele aparecem no canto da tela, abaixo do Aetherium.
+- Prefere comprar tudo na mão? Escolha *Nenhuma* na seleção de agente. A escolha vale para as próximas partidas, até você escolher uma build ou religar a compra automática na loja.
+- Com a compra automática ligada, o item seguinte e quanto falta para ele aparecem no canto da tela, abaixo do Aetherium.
 - Na loja, *Comprar antes dos outros* põe um item na frente da fila sem mexer na build.
 - Mudar uma build pronta cria uma cópia sua. São até quatro por agente.
 - *Copiar código* gera um texto curto para mandar a build a outra pessoa; quem recebe cola em *Equipamentos*.
