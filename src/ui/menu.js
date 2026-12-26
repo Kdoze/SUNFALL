@@ -4,6 +4,7 @@ import { icon, abIcon, itIcon } from './icons.js';
 import { settingsView } from './settings.js';
 import { resultView } from './results.js';
 import { AGENTS, AGENT, ROLES } from '../data/agents.js';
+import { skinsFor, equippedSkin, equipSkin } from '../data/skins.js';
 import { DIFFS } from '../data/ai.js';
 import { TEAMS, PHYS, MIT } from '../data/config.js';
 import { ITEMS, ITEM, CATS, statText } from '../data/items.js';
@@ -45,7 +46,38 @@ export class Menu {
     const cards = () => { grid.innerHTML = ''; for (const a of AGENTS) { if (role !== 'all' && groupOf(a.id) !== role) continue; const e = h('button', 'agc' + (a.id === cur ? ' on' : ''), `${face(a.id)}<b>${esc(a.name)}</b>`); e.type = 'button'; e.title = `${a.name}, ${a.title}`; e.addEventListener('mouseenter', () => snd.play('move')); e.addEventListener('click', () => pick(a.id)); e.addEventListener('dblclick', () => go()); grid.append(e); } };
     for (const [k, n] of [['all', 'Todos'], ['frente', 'Frente'], ['dano', 'Dano'], ['assalto', 'Assalto'], ['magia', 'Controle'], ['apoio', 'Apoio']]) { const b = btn(n, () => { role = k; [...flt.children].forEach(c => c.classList.toggle('on', c === b)); cards(); }, 'sm' + (k === role ? ' on' : '')); flt.append(b); }
     const go = () => { S.profile.last = cur; save(); if (o.mode === 'match') this.reveal(cur); else if (o.mode === 'train') this.cb.train({ agent: cur }); else this.home(); };
-    const pick = (id, silent) => { cur = id; if (!silent) { snd.play('ok'); this.cb.audio && this.cb.audio.menuVoice && this.cb.audio.menuVoice(id); } this.sc.setAgent(id); if (!silent) this.sc.gesture(AGENT[id].abilities[0].id); [...grid.children].forEach(e => e.classList.toggle('on', e.title.startsWith(AGENT[id].name + ','))); M.innerHTML = ''; M.append(h('p', '', `“${esc(AGENT[id].quote || voiceLine(id, 'select') || voiceLine(id, 'ult'))}”`), btn(o.mode === 'match' ? 'Confirmar' : o.mode === 'train' ? 'Treinar' : 'Definir como favorito', go, 'gold')); if (o.mode === 'match') { const bb = h('div', 'bpk'), dr = () => { const on = S.settings.autoShop, c = current(S.profile, id); bb.innerHTML = `<span>${on ? 'Compra automática: escolha a build' : 'Compra automática desligada: você compra na loja'}</span>`; for (const b of allBuilds(S.profile, id)) { const e = btn(esc(b.name), () => { choose(S.profile, id, b.id); S.settings.autoShop = true; save(); dr(); }, 'sm' + (on && b.id === c.id ? ' on' : '')); e.title = b.preset ? b.desc : 'Sua build'; bb.append(e); } const no = btn('Nenhuma', () => { S.settings.autoShop = false; save(); dr(); }, 'sm' + (on ? '' : ' on')); no.title = 'Nada é comprado sozinho. Abra a loja na base ou em um comerciante.'; bb.append(no); }; dr(); M.prepend(bb); } det(); };
+    const pick = (id, silent) => { cur = id; showSkins(); if (!silent) { snd.play('ok'); this.cb.audio && this.cb.audio.menuVoice && this.cb.audio.menuVoice(id); } this.sc.setAgent(id); if (!silent) this.sc.gesture(AGENT[id].abilities[0].id); [...grid.children].forEach(e => e.classList.toggle('on', e.title.startsWith(AGENT[id].name + ','))); M.innerHTML = ''; M.append(h('p', '', `“${esc(AGENT[id].quote || voiceLine(id, 'select') || voiceLine(id, 'ult'))}”`), btn(o.mode === 'match' ? 'Confirmar' : o.mode === 'train' ? 'Treinar' : 'Definir como favorito', go, 'gold')); if (o.mode === 'match') { const bb = h('div', 'bpk'), dr = () => { const on = S.settings.autoShop, c = current(S.profile, id); bb.innerHTML = `<span>${on ? 'Compra automática: escolha a build' : 'Compra automática desligada: você compra na loja'}</span>`; for (const b of allBuilds(S.profile, id)) { const e = btn(esc(b.name), () => { choose(S.profile, id, b.id); S.settings.autoShop = true; save(); dr(); }, 'sm' + (on && b.id === c.id ? ' on' : '')); e.title = b.preset ? b.desc : 'Sua build'; bb.append(e); } const no = btn('Nenhuma', () => { S.settings.autoShop = false; save(); dr(); }, 'sm' + (on ? '' : ' on')); no.title = 'Nada é comprado sozinho. Abra a loja na base ou em um comerciante.'; bb.append(no); }; dr(); M.prepend(bb); } det(); };
+    const skins = h('section', 'skins');
+    const showSkins = () => {
+      const title = `Skins de ${AGENT[cur].name}`, choices = h('div', 'skin-list');
+      choices.setAttribute('role', 'group');
+      choices.setAttribute('aria-label', title);
+      const mark = () => {
+        const active = equippedSkin(S.profile, cur);
+        for (const b of choices.children) b.setAttribute('aria-pressed', b.dataset.skin === active.id);
+      };
+      for (const skin of skinsFor(cur)) {
+        const b = btn(esc(skin.name), () => {
+          if (skin.id === equippedSkin(S.profile, cur).id) return;
+          equipSkin(S.profile, cur, skin.id);
+          save(true);
+          this.sc.setAgent(cur);
+          mark();
+        }, 'skin-choice');
+        b.dataset.skin = skin.id;
+        const swatch = h('span', 'skin-swatch');
+        swatch.setAttribute('aria-hidden', 'true');
+        for (const color of skin.colors) {
+          const stripe = h('i');
+          stripe.style.backgroundColor = color;
+          swatch.append(stripe);
+        }
+        b.prepend(swatch);
+        choices.append(b);
+      }
+      mark();
+      skins.replaceChildren(h('h3', '', esc(title)), choices);
+    };
     const det = () => {
       const a = AGENT[cur], w = a.weapon; D.innerHTML = `<h2>${esc(a.name)}</h2><p class="ttl">${esc(a.title)} · ${esc(a.cls)} · Dificuldade ${'★'.repeat(a.diff)}${'☆'.repeat(5 - a.diff)}</p>`; const tb = h('div', 'tabs'), sc = h('div', 'scroll'); for (const [k, n] of [['ab', 'Habilidades'], ['at', 'Atributos'], ['hi', 'História'], ['re', 'Sinergias'], ...(a.combos ? [['co', 'Combos']] : [])]) tb.append(btn(n, () => { tab = this.tab = k; det(); }, 'tab' + (tab === k ? ' on' : ''))); if (tab === 'co' && !a.combos) { tab = 'ab'; tb.firstChild.classList.add('on'); } D.append(tb, sc);
       if (tab === 'ab') { sc.append(h('div', 'abd', `${icon('star')}<b>${esc(a.passive.name)}<small>Passiva</small></b><p>${esc(a.passive.desc)}</p>`)); a.abilities.forEach((b, i) => { const e = h('div', 'abd', `${abIcon(b.id)}<b>${esc(b.name)}<small>${i === 3 ? 'Suprema' : 'Habilidade ' + (i + 1)} · ${keyName(S.binds['ab' + (i + 1)])}</small></b><p>${esc(b.desc)}</p><p class="vals">${abilityStats(b)}</p>`); e.addEventListener('mouseenter', () => this.sc.gesture(b.id)); sc.append(e); if (b.fuse && b.fuse.name) sc.append(h('div', 'abd', `${abIcon('singularity')}<b>${esc(b.fuse.name)}<small>Fusão 1 + 2</small></b><p>Dispare a Ruptura enquanto a Singularidade se forma: um projétil denso de distorção que perde força a cada alvo atravessado. Consome as duas habilidades.</p><p class="vals">${abilityStats({ ...b.fuse, id: b.id, cd: b.cd })}</p>`)); }); }
@@ -54,7 +86,7 @@ export class Menu {
       else if (tab === 're') { const du = (t, ids) => { sc.append(h('p', 'st', `<b>${t}</b>`)); const d = h('div', 'duo'); for (const i of ids) { const b = h('button', '', `${face(i)}${AGENT[i].name}`); b.type = 'button'; b.addEventListener('click', () => pick(i)); d.append(b); } sc.append(d); }; sc.append(h('p', 'st', `<b>Ponto forte.</b> ${esc(a.strong)}`), h('p', 'st', `<b>Ponto fraco.</b> ${esc(a.weak)}`)); du('Combina com', a.syn); du('Cuidado contra', a.counter); sc.append(h('p', 'st', '<b>Primeiras compras da build em uso</b>')); const g = h('div', 'its2'); for (const id of current(S.profile, a.id).items.slice(0, 6)) g.append(h('div', `it ${ITEM[id].cat}`, `<span class="i">${itIcon(id)}</span><b>${ITEM[id].name}</b><small>${num(ITEM[id].cost)}</small>`)); sc.append(g, h('p', 'st', `<b>Posição sugerida:</b> ${GN[groupOf(a.id)].toLowerCase()}, lutando a cerca de ${a.range} m do alvo.`)); }
       else if (tab === 'co') sc.append(h('div', 'cmbs', a.combos.map(c => `<p><b>${esc(c[0])}</b>${esc(c[1])}<small>${esc(c[2])}</small></p>`).join('')));
     };
-    L.append(flt, grid); bd.append(L, M, D); cards(); pick(cur, true);
+    L.append(flt, grid, skins); bd.append(L, M, D); cards(); pick(cur, true);
   }
   // ---------- Revelação da escolha dos bots ----------
   reveal(id) {

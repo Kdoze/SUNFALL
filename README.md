@@ -45,6 +45,12 @@ Cada rota tem três estruturas: Sentinela, Guardião Mecânico e Bastião. Derru
 
 Dinheiro (Aetherium) vem de tropas, criaturas, baús, eliminações, objetivos e pontos de coleta: veios, caixotes de suprimentos e Ídolos Solares espalhados pelo mapa, que voltam depois de quebrados. Quem abate leva a maior parte, e o resto do time divide um butim. O Trem do Eclipse chega aos 8 minutos: a equipe que o capturar escolhe a rota por onde ele avança com seus canhões. O Colosso de Ferro e a Serpente Solar dão bônus a quem os derrota.
 
+## Skins
+
+Abra *Agentes*, escolha um personagem e clique em uma skin abaixo da grade de retratos. O modelo 3D e o retrato mudam na hora. Também dá para trocar de skin antes de uma partida ou de entrar no campo de treinamento.
+
+Os 17 agentes têm a versão *Clássica* e a variação de cores *Poente*. A Kdoze também tem o figurino de verão *Maré Solar*. A escolha fica salva por agente neste navegador e vale inclusive para os bots. As skins não alteram atributos nem habilidades.
+
 ## Builds e compra automática
 
 Cada agente tem três builds prontas, com ordem de compra dividida em começo, meio e final. Escolha uma na seleção de agente, em *Equipamentos* ou na própria loja. Com a *Compra automática* ligada (é o padrão), o jogo compra o próximo item sempre que você está na base, perto de um comerciante fora de combate ou esperando para renascer. Se o item da vez ainda não cabe no bolso, ele adianta o componente ou guarda o Aetherium.
@@ -75,7 +81,7 @@ O jogo não tem etapa de compilação: o que está no repositório é o que roda
 node tools/tests.mjs
 ```
 
-Testes das regras, da economia, dos dados, das rotas e da Kdoze.
+Testes das regras, da economia, dos dados, das rotas, das skins e da Kdoze.
 
 ```bash
 node tools/simulate.mjs 4 2 100

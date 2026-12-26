@@ -1,4 +1,4 @@
-// Testes automáticos de regras (sem renderização). Uso: node tools/tests.mjs [filtro]
+// Testes automáticos de regras e modelos (sem WebGL). Uso: node tools/tests.mjs [filtro]
 import { buildMap } from '../src/world/map.js';
 import { NavMesh } from '../src/world/nav.js';
 import { Sim } from '../src/sim/match.js';
@@ -7,6 +7,8 @@ import { mitigation, RESPAWN, WEAR, wearOf, ECON, RANK_LEVELS, STACK, softCap, N
 import { DIFFS, rivalLevel } from '../src/data/ai.js';
 import { LANES } from '../src/world/terrain.js';
 import { AGENTS, AGENT } from '../src/data/agents.js';
+import { skinsFor, equippedSkin, equipSkin } from '../src/data/skins.js';
+import { charGeo, B, L, PARENT, REST } from '../src/render/characters.js';
 import { ITEMS } from '../src/data/items.js';
 import { presets, outcome, nextBuy, encode, decode, phases, copyBuild, choose, current, mine, has } from '../src/data/builds.js';
 import { ITEM, itemCost, SLOTS, canEquip } from '../src/data/items.js';
@@ -89,6 +91,68 @@ test('Compra automática segue a ordem, guarda ouro e adianta componentes', () =
 });
 test('Compra na simulação só na base, no comerciante ou à espera de renascer', () => { const s = arena([{ id: 'silas' }, { id: 'rose', x: 60 }]), [a] = s.agents; a.gold = 5000; ok(s.buy(a, 'polvora'), 'longe da loja'); const m = map.merchants[0]; a.x = m.x + 1; a.z = m.z + 1; a.lastAgentHit = s.time; ok(s.buy(a, 'polvora'), 'em combate'); a.lastAgentHit = -99; ok(!s.buy(a, 'polvora') && a.items.includes('polvora'), 'no comerciante'); const b = map.spawns[a.team]; a.x = b.x; a.z = b.z; ok(!s.buy(a, 'botas'), 'na base'); });
 test('Builds próprias: cópia, escolha, código e ordem antiga', () => { const P = { loadout: { silas: ['polvora', 'nada', 'botas'] }, builds: {} }; ok(current(P, 'silas').items.join() === 'polvora,botas', 'ordem antiga aproveitada'); ok(!P.loadout.silas, 'migrada uma vez'); const c = copyBuild(P, 'rose', presets('rose')[1]); ok(current(P, 'rose').id === c.id && !c.preset, 'cópia em uso'); c.name = 'É a melhor. 100% <b>'; const d = decode(encode('rose', c)); ok(d.agent === 'rose' && d.items.join() === c.items.join() && !/[<>]/.test(d.name), 'código'); for (const x of ['', 'SF1.rose.a.zz', 'SF1.ninguem.a.00', 'SF2.rose.a.00', '%%', 'SF1.rose.%.00']) ok(decode(x) === null, `aceitou ${x}`); choose(P, 'rose', 'clinico'); ok(current(P, 'rose').preset, 'volta à pronta'); for (let i = 0; i < 6; i++) copyBuild(P, 'rose', presets('rose')[0]); ok(mine(P, 'rose').own.length === 4, 'limite de quatro'); });
+// ---------- Skins ----------
+test('Skins disponíveis por agente, com verão exclusivo da Kdoze', () => {
+  for (const { id } of AGENTS) {
+    const skins = skinsFor(id), ids = new Set(skins.map(s => s.id));
+    ok(ids.size === skins.length && ids.has('classic') && ids.has('sunset'), id + ': catálogo incompleto ou duplicado');
+    ok(ids.has('summer') === (id === 'kdoze'), id + ': verão');
+    for (const s of skins) ok(s.name && s.colors.length && s.colors.every(c => /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c)), id + ': prévia de ' + s.id);
+  }
+});
+test('Skins em perfis antigos, escolhas independentes e retorno ao visual clássico', () => {
+  const p = {};
+  ok(equippedSkin(p, 'kdoze').id === 'classic', 'perfil sem skins');
+  equipSkin(p, 'kdoze', 'summer');
+  equipSkin(p, 'silas', 'sunset');
+  const salvo = JSON.parse(JSON.stringify(p));
+  equipSkin(salvo, 'silas', 'summer');
+  equipSkin(salvo, 'kdoze', 'inexistente');
+  ok(equippedSkin(salvo, 'silas').id === 'sunset' && equippedSkin(salvo, 'kdoze').id === 'summer', 'troca inválida apagou uma escolha');
+  salvo.skins.silas = 'inexistente';
+  ok(equippedSkin(salvo, 'silas').id === 'classic', 'skin salva desconhecida');
+  equipSkin(salvo, 'kdoze', 'classic');
+  ok(equippedSkin(salvo, 'kdoze').id === 'classic', 'voltar ao clássico');
+});
+test('Skins preservam o modelo clássico, os pesos dos ossos e o cache por nível de detalhe', () => {
+  for (const id of ['kdoze', 'silas']) for (const key of [id, id + '~']) {
+    const look = AGENT[id].look, base = charGeo(key, look), colors = base.attributes.color.array.slice(), seen = new Set();
+    for (const { id: skin } of skinsFor(id)) {
+      const tag = key + '/' + skin, g = charGeo(key, look, undefined, skin);
+      const { position, color, skinIndex, skinWeight } = g.attributes;
+      ok(!seen.has(g) && g === charGeo(key, look, undefined, skin), tag + ': cache');
+      seen.add(g);
+      if (key !== id) ok(position.count < charGeo(id, look, undefined, skin).attributes.position.count, tag + ': versão leve');
+      if (skin === 'classic') ok(g === base, tag + ': padrão');
+      else ok(g !== base && color.array.some((v, i) => v !== colors[i]), tag + ': cores alternativas');
+      ok(Object.values(g.attributes).every(a => a.count === position.count && a.array.every(Number.isFinite)), tag + ': atributos');
+      ok(skinIndex.array.every(b => b >= 0 && b < PARENT.length), tag + ': osso inexistente');
+      const w = skinWeight.array;
+      ok(w.every(v => v >= 0 && v <= 1), tag + ': peso fora do intervalo');
+      for (let i = 0; i < w.length; i += 4) {
+        if (Math.abs(w[i] + w[i + 1] + w[i + 2] + w[i + 3] - 1) > 1e-5) throw new Error(tag + ': pesos inválidos no vértice ' + i / 4);
+      }
+    }
+    ok(charGeo(key, look) === base && base.attributes.color.array.every((v, i) => v === colors[i]), key + ': clássico alterado');
+  }
+});
+test('Skins: Kdoze fica descalça na Maré Solar de perto e de longe', () => {
+  for (const key of ['kdoze', 'kdoze~']) {
+    const { position, aux, skinIndex, skinWeight } = charGeo(key, AGENT.kdoze.look, undefined, 'summer').attributes;
+    const feet = new Set();
+    for (let i = 0; i < position.count; i++) {
+      const y = position.getY(i);
+      if (y >= REST[B.ftR][1]) continue;
+      for (let j = i * 4; j < i * 4 + 4; j++) {
+        const bone = skinIndex.array[j];
+        if (!skinWeight.array[j] || (bone !== B.ftR && bone !== B.ftL)) continue;
+        ok(aux.getX(i) === L.skin, key + ': calçado abaixo do tornozelo');
+        if (Math.abs(y) < .02) feet.add(bone);
+      }
+    }
+    ok(feet.size === 2, key + ': faltam pés junto ao chão');
+  }
+});
 // ---------- Trilha ----------
 const fakeAudio = () => { const log = [], par = v => ({ value: v, setValueAtTime() {}, setTargetAtTime() {} }), node = x => ({ connect() {}, disconnect() {}, ...x }); const c = { currentTime: 0, state: 'running', startRendering: true, createGain: () => node({ gain: par(1) }), createBiquadFilter: () => node({ frequency: par(1), Q: par(1) }), createDelay: () => node({ delayTime: par(0) }), createStereoPanner: () => node({ pan: par(0) }), createBufferSource: () => { const s = node({ playbackRate: par(1), start(t) { ok(!s.on && Number.isFinite(t), 'início'); s.on = 1; log.push([t, s.buffer.k, s.playbackRate.value]); }, stop(t) { ok(s.on && Number.isFinite(t), 'fim'); } }); return s; } }; const buf = new Map(); for (const k in INS) INS[k].forEach((z, i) => buf.set('#' + k + i, { duration: 1, k })); for (const k in DRUM) buf.set('#d' + k, { duration: 1, k: 'd' + k }); return { c, log, M: new Music(c, node({}), { buf, rev: node({}) }) }; };
 test('Trilha: compassos completos e lobby sem nada em comum com a partida', () => { for (const k in THEMES) { const t = THEMES[k]; for (const q in t.S) { const S = t.S[q]; if (S.mel.length) ok(S.len === S.ch.length * t.bar, `${k}/${q}: ${S.len} passos`); for (const [, m] of S.mel) ok(m >= 45 && m <= 88, `${k}/${q}: nota ${m}`); } for (const [q] of t.form) ok(t.S[q], `${k}: seção ${q}`); } const L = THEMES.lobby; for (const k of ['dawn', 'noon', 'sunset', 'night', 'eclipse']) { const t = THEMES[k]; ok(t.style !== L.style && t.bar !== L.bar && t.name !== L.name, k); ok(!Object.values(t.S).some(S => S.mel.slice(0, 8).map(n => n[1]).join() === L.S.A.mel.slice(0, 8).map(n => n[1]).join()), `${k}: melodia igual`); } ok(new Set(Object.values(THEMES).map(t => t.style)).size === 7, 'arranjos próprios'); });

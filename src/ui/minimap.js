@@ -4,7 +4,7 @@ import { drawIcon } from './icons.js';
 import { FACES } from './dom.js';
 import { clamp, dist2 } from '../core/math.js';
 let base = null; const imgs = {}; const HALF = 400;
-const img = id => { if (!imgs[id] && FACES[id]) { const i = new Image(); i.src = FACES[id]; imgs[id] = i; } return imgs[id]; };
+const img = id => { if (FACES[id] && imgs[id]?.url !== FACES[id]) { const i = new Image(); i.src = FACES[id]; imgs[id] = { url: FACES[id], image: i }; } return imgs[id]?.image; };
 export function buildBase(map) {
   if (base) return base; const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), I = g.createImageData(S, S), T = map.terrain; const H = (x, z) => T.height(clamp(x, -399, 399), clamp(z, -399, 399));
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = (i / S * 2 - 1) * HALF, z = (j / S * 2 - 1) * HALF, h = H(x, z), sl = (H(x - 1.6, z) - H(x + 1.6, z)) * .16 + (H(x, z - 1.6) - H(x, z + 1.6)) * .16, sh = clamp(.62 + sl, .3, 1.2), k = (j * S + i) * 4, lo = clamp((h + 6) / 26, 0, 1), sw = clamp((z - 150) / 70, 0, 1) * (Math.abs(x) < 290 ? 1 : .3), cy = clamp((-z - 130) / 70, 0, 1) * (Math.abs(x) < 290 ? 1 : .3); let r = 126 + lo * 40, G = 88 + lo * 26, b = 58 + lo * 14; r += (70 - r) * sw * .62; G += (86 - G) * sw * .62; b += (74 - b) * sw * .62; r += (158 - r) * cy * .4; G += (74 - G) * cy * .4; b += (44 - b) * cy * .4; I.data[k] = r * sh; I.data[k + 1] = G * sh; I.data[k + 2] = b * sh; I.data[k + 3] = 255; }

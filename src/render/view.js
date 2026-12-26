@@ -1,6 +1,7 @@
 // Ponte simulação → imagem: agentes, multidões, estruturas, trem, projéteis, zonas e reação a eventos.
 import { T, G, worldMat, depthMat } from './gfx.js';
 import { makeChar, SCALE, charGeo } from './characters.js';
+import { equippedSkin } from '../data/skins.js';
 import { Rig, GESTURE, BAR } from './anim.js';
 import { Space } from './space.js';
 import { spec, skinned, POSE, Crowd, troopCrowd, creatureCrowd, frameOf, structGeo, HEADY, coreGeo, trainGeo, artGeo, TC } from './creatures.js';
@@ -11,8 +12,9 @@ const MODEL = { barrel: 'barrel', vial: 'vial', grenade: 'grenade', regen: 'vial
 const WTRACE = { dual: [0xffd090, .022], shotgun: [0xffc070, .016], sawed: [0xffb060, .016], sniper: [0xffe8b0, .04], carbine: [0xc8d8ff, .018], lmg: [0xffc870, .024], lever: [0xb070ff, .02], pistol: [0xffd8a0, .022], turret: [0x9ae0e0, .02], blades: [0xffffff, .02] };
 
 class AgentView {
-  constructor(V, a) {
-    this.V = V; this.a = a; this.mat = worldMat({ rim: 1, chr: 1 }); this.mesh = makeChar(a.def.id, a.def.look, this.mat); this.k = SCALE[a.def.id] || 1; this.mesh.scale.setScalar(this.k); this.mesh.customDepthMaterial = depthMat(); this.mesh.frustumCulled = false; V.root.add(this.mesh); this.rig = new Rig(this.mesh, a.def.weapon.kind, a.def.id);
+  constructor(V, a, profile) {
+    this.skinId = equippedSkin(profile, a.def.id).id;
+    this.V = V; this.a = a; this.mat = worldMat({ rim: 1, chr: 1 }); this.mesh = makeChar(a.def.id, a.def.look, this.mat, a.def.id, this.skinId); this.k = SCALE[a.def.id] || 1; this.mesh.scale.setScalar(this.k); this.mesh.customDepthMaterial = depthMat(); this.mesh.frustumCulled = false; V.root.add(this.mesh); this.rig = new Rig(this.mesh, a.def.weapon.kind, a.def.id);
     this.x = a.x; this.y = a.y; this.z = a.z; this.yaw = a.yaw; this.s = {}; this.hurtT = 9; this.hurtF = 0; this.hurtR = 0; this.fl = 0; this.deadT = -1; this.meleeT = 9; this.reload0 = 0; this.vis = 1; this.idle = 0; this.stepSide = 1; this.trailT = 0; this.fxT = 0; this.lodT = 0; this.rideK = 0; this.ty = a.yaw; this.af = 0; this.ar = 0; this.pvx = 0; this.pvz = 0; this.trK = 0;
   }
   ghost() { return this.gm ||= worldMat({ rim: 1, chr: 1, transparent: true, opacity: .32, depthWrite: false }); }
@@ -27,7 +29,7 @@ class AgentView {
     // Material: contorno por relação, clarão de dano e estados
     this.fl = Math.max(0, this.fl - dt * 7); const mt = op < 1 ? this.ghost() : this.mat; if (m.material !== mt) { m.material = mt; m.castShadow = op === 1; } if (op < 1) mt.opacity = fx.spectral ? .35 : op; const rc = mt.userData.rim.value; if (fx.spectral) rc.set(0x8a50ff); else if (fx.invuln) rc.set(0xffd060); else if (V.cb) rc.set(foe ? 0xb06a00 : 0x1a5ac0); else rc.set(foe ? 0x9a1c10 : 0x1c5a78); rc.multiplyScalar(op < 1 ? 1.4 : a === me ? .12 : foe ? .62 : .4); const th = me && me.thermalSet && me.thermalSet.has(a.id); if (th) rc.set(0xff5020).multiplyScalar(2.2); const fl = mt.userData.flash.value; const st = fx.stun ? .16 : 0; fl.set(this.fc ? this.fc[0] : 1, this.fc ? this.fc[1] : .5, this.fc ? this.fc[2] : .3, Math.max(this.fl * .5, st + (a.furyT > t ? .1 + .06 * S(t * 12) : 0)));
     // LOD de malha: a versão leve usa o mesmo esqueleto e só troca de longe
-    { const z = dist * Math.min(1, cam.fov / 45), far = a !== me && z > (this.far ? 22 : 26); if (far !== !!this.far) { this.far = far; m.geometry = charGeo(a.def.id + (far ? '~' : ''), a.def.look); } }
+    { const z = dist * Math.min(1, cam.fov / 45), far = a !== me && z > (this.far ? 22 : 26); if (far !== !!this.far) { this.far = far; m.geometry = charGeo(a.def.id + (far ? '~' : ''), a.def.look, a.def.id, this.skinId); } }
     // LOD de animação: longe ou fora do quadro atualiza menos vezes
     const off = !V.inView(px, this.y + 1, pz, 2.5); this.lodT += dt; const step = a === me || dist < 35 ? 0 : dist < 80 ? 1 / 40 : 1 / 18; if (this.lodT < step || (off && a !== me && this.lodT < .2)) return; const h = Math.min(.1, this.lodT); this.lodT = 0;
     s.yaw = this.yaw; s.pitch = a.pitch; s.vx = a.vx; s.vz = a.vz; s.vy = a.vy; s.ground = a.grounded; s.crouch = a.crouch; s.slide = a.sliding; s.sprint = a.sprint; s.dash = a.dashT > 0; s.ride = a.ride ? a.ride.kind : null; s.rel = t - (a.lastRide ?? -9); if (a.ride) { const q = a.ride, sy2 = S(this.yaw), cy2 = C(this.yaw), on = q.t > .42; s.rideT = q.t; const ax = on ? (a.vx - this.pvx) / h : 0, az = on ? (a.vz - this.pvz) / h : 0; this.af = damp(this.af, clamp(-ax * sy2 - az * cy2, -26, 26), 12, h); this.ar = damp(this.ar, clamp(ax * cy2 - az * sy2, -26, 26), 12, h); s.accF = this.af; s.accR = this.ar; s.velF = -a.vx * sy2 - a.vz * cy2; s.velR = a.vx * cy2 - a.vz * sy2; const d = angleDiff(this.yaw, this.ty); s.rideF = C(d); s.rideR = S(d) * -1; } else this.af = this.ar = 0; this.pvx = a.vx; this.pvz = a.vz; s.ledge = !!a.ledge; s.mantle = a.mantle ? a.mantle.t / a.mantle.d : -1; s.aim = a.aimT; s.sinceShot = t - a.lastShot; s.combat = t - a.lastShot < 4 || t - a.lastHurt < 3 || a.input.fire || a.input.aim; s.landT = a.landT; s.hp = a.hp / a.maxHp; s.stun = fx.stun; s.recall = a.channel && (a.channel.k === 'recall' || a.channel.k === 'revive' || a.channel.k === 'sabotage'); s.spin = false;
@@ -61,7 +63,7 @@ export class View {
     this.nug = new T.InstancedMesh(artGeo('nugget'), this.mat, 24); this.nug.count = 0; this.nug.frustumCulled = false; this.root.add(this.nug); this.lineM = new T.LineBasicMaterial({ color: 0xff3020, transparent: true, opacity: .5, blending: T.AdditiveBlending, depthWrite: false });
   }
   inView(x, y, z, r) { this.sp.center.set(x, y, z); this.sp.radius = r; return this.f.intersectsSphere(this.sp); }
-  attach(sim, me, team = 0) { this.sim = sim; this.me = me; this.team = team; for (const a of this.agents) a.dispose(); this.agents = sim.agents.map(a => new AgentView(this, a)); this.byId = new Map(this.agents.map(a => [a.a, a])); this.clearDyn(); this.space.clear(); this.structs(); }
+  attach(sim, me, team = 0, profile) { this.sim = sim; this.me = me; this.team = team; for (const a of this.agents) a.dispose(); this.agents = sim.agents.map(a => new AgentView(this, a, profile)); this.byId = new Map(this.agents.map(a => [a.a, a])); this.clearDyn(); this.space.clear(); this.structs(); }
   clear() { for (const a of this.agents) a.dispose(); this.agents = []; this.byId = new Map(); this.clearDyn(); this.space.clear(); this.fx.clear(); for (const k in this.crowds) { this.crowds[k].begin(); this.crowds[k].end(); } this.nug.count = 0; this.nug.visible = false; this.sim = null; this.me = null; }
   // Retrato anterior para interpolação entre passos fixos
   snap() { for (const u of this.sim.units) { u._x = u.x; u._y = u.y; u._z = u.z; } }
