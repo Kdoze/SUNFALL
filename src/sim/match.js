@@ -1,7 +1,7 @@
 // Núcleo da partida: relógio, entidades, economia, progressão, visão coletiva e condição de vitória.
 // Não depende de renderização; roda igual no navegador e em Node (testes automatizados).
 import { RNG, clamp, dist2, Path } from '../core/math.js';
-import { ECON, CATCHUP, XP, SKILL_LEVELS, ULT_LEVELS, RANK_LEVELS, STACK, softCap, LEVEL_GROWTH, RESPAWN, WANTED, WAVE, WEAR, STRUCTS, MOVE, TEAMS, NODES, NODE_GROWTH } from '../data/config.js';
+import { ECON, CATCHUP, XP, SKILL_LEVELS, ULT_LEVELS, RANK_LEVELS, STACK, softCap, LEVEL_GROWTH, RESPAWN, WANTED, WAVE, WEAR, STRUCTS, MOVE, TEAMS, NODES, NODE_GROWTH, CRATE_GOLD } from '../data/config.js';
 import { AGENT, abVal } from '../data/agents.js';
 import { ITEM, itemCost, canEquip } from '../data/items.js';
 import { Unit, BASE_FX, tickStatus, addStatus, addShield, damage, heal, splash, knock, updateWeapon, tickSwing, stepProjectiles, stepPush, weaponStats, recalcFx } from './combat.js';
@@ -16,6 +16,8 @@ const newInput = () => ({ mx: 0, mz: 0, fire: false, aim: false, jump: false, ju
 export const AIMED = new Set('ricochet bounty charge shock piercer barrel ram caustic tar volatile chain whirl pointblank lance flock upslash boomerang windstep quake hangman chariot stunnade slowfield singularity rupture'.split(' '));
 const newRec = () => ({ kills: 0, deaths: 0, assists: 0, dmg: 0, taken: 0, heal: 0, selfHeal: 0, shield: 0, structDmg: 0, objectives: 0, shots: 0, hits: 0, agentHits: 0, heads: 0, gold: 0, troops: 0, camps: 0, chests: 0, cc: 0, revives: 0, interrupts: 0, casts: 0, castHits: 0, bestStreak: 0, wanted: 0, deathLog: [], killLog: [], goldLog: [], fights: 0, soloDeaths: 0, structKills: 0, dist: 0 });
 
+// Coletas pequenas: também aparecem na tela, mesmo abaixo do mínimo dos outros ganhos
+const FORAGE = new Set(['coleta', 'lascas', 'caixa']);
 export class Sim {
   // roster: [{team, agent, name, human}] — 12 entradas. ai: função opcional que cria o cérebro de cada bot.
   constructor(world, { seed = 1, roster, headless = false, createBrain = null, createMind = null, difficulty = null }) {
@@ -27,6 +29,7 @@ export class Sim {
     this.camps = this.map.camps.map(c => ({ ...c, alive: [], next: { swarm: 45, small: 60, medium: 75, large: 105 }[c.tier], cleared: -1 }));
     this.chests = this.map.chests.map((c, i) => ({ ...c, id: i, y: c.y ?? this.map.terrain.height(c.x, c.z), next: 60 }));
     this.pickups = this.map.pickups.map((c, i) => ({ ...c, id: i, y: c.y ?? this.map.terrain.height(c.x, c.z), next: 0 }));
+    this.trails = this.map.trails.map(T => { const x = T.pts.reduce((q, p) => q + p.x, 0) / T.pts.length, z = T.pts.reduce((q, p) => q + p.z, 0) / T.pts.length; return { ...T, x, z, r: Math.max(...T.pts.map(p => dist2(p.x, p.z, x, z))) + 3, by: null, n0: 0, at: -99, pts: T.pts.map(p => ({ ...p, next: 0 })) }; });
     this.beacons = this.map.beacons.map(b => ({ ...b, y: b.y ?? this.map.terrain.height(b.x, b.z), team: -1, until: 0, prog: 0, cap: -1 }));
     this.bosses = { colosso: { next: 420, unit: null }, serpente: { next: 600, unit: null } }; this.train = new EclipseTrain(this); this.mapEvents = new MapEvents(this);
     this.setupStructs(); this.setupLifts();
@@ -58,14 +61,14 @@ export class Sim {
   lobVel(x, y, z, tx, ty, tz, T) { return { vx: (tx - x) / T, vy: (ty - y) / T + 9 * T, vz: (tz - z) / T }; }
   damageDest(d, v, src) {
     if (d.dead) return; const ag = src && (src.kind === 'agent' ? src : src.owner && src.owner.kind === 'agent' ? src.owner : null); if (d.node && !ag) return; // só agentes coletam
-    d.hp -= v; if (d.hp <= 0) { d.dead = true; d.col.off = true; d.t = this.time + (d.node ? NODES[d.node].respawn : 100); this.ev('destroyed', null, { d, by: ag }); if (d.node) this.breakNode(d, ag); } else this.ev('desthit', null, { d, by: ag, v });
+    d.hp -= v; if (d.hp <= 0) { d.dead = true; d.col.off = true; d.t = this.time + (d.node ? NODES[d.node].respawn : 100); this.ev('destroyed', null, { d, by: ag }); if (d.node) this.breakNode(d, ag); else if (ag && d.prop.t === 'crate' && Math.abs(d.x) < 240) { this.gain(ag, CRATE_GOLD * (1 + this.time / 60 * NODE_GROWTH.gold), 'caixa'); this.ev('crate', ag, { d }); } } else this.ev('desthit', null, { d, by: ag, v });
   }
   // Pontos de coleta: alvo simples para a mira dos bots, prêmio dividido com quem está junto.
   setupNode(d) { const N = NODES[d.node], k = 1 + this.time / 60 * NODE_GROWTH.hp; d.maxHp = d.hp = N.hp * (N.gold ? k : 1); d.u ||= { kind: 'node', d, x: d.x, y: d.y - d.h / 2, z: d.z, radius: N.radius, height: N.height, vx: 0, vz: 0, team: 2, fx: BASE_FX, targetable: true, get alive() { return !d.dead; }, get hp() { return d.hp; }, get maxHp() { return d.maxHp; } }; }
   breakNode(d, ag) {
     const N = NODES[d.node]; if (N.boom) { splash(this, d.x, d.y, d.z, N.boom, N.dmg * (1 + this.time / 60 * .03), { src: ag, type: 'barrel' }, .5); this.ev('explosion', null, { x: d.x, y: d.y, z: d.z, r: N.boom, kind: 'barrel' }); this.noise(ag, 45, 'explosão'); return; }
     const g = N.gold * (1 + this.time / 60 * NODE_GROWTH.gold); this.gain(ag, g, 'coleta'); ag.rec.nodes = (ag.rec.nodes || 0) + 1; for (const a of this.agents) if (a !== ag && a.alive && a.team === ag.team && dist2(a.x, a.z, d.x, d.z) < 22) this.gain(a, g * N.share, 'coleta');
-    if (N.heal) heal(this, ag, ag.maxHp * N.heal, null); if (N.ammo) ag.ammo = Math.max(ag.ammo, this.magOf(ag)); if (N.buff) { for (const a of this.agents) if (a.alive && a.team === ag.team && dist2(a.x, a.z, d.x, d.z) < 22) { addStatus(this, a, 'dmgUp', N.buff, .08, ag, { id: 'idol' }); addStatus(this, a, 'haste', N.buff, .06, ag, { id: 'idol' }); } this.emit('idol', { a: ag, g, d }); }
+    if (N.heal) heal(this, ag, ag.maxHp * N.heal, null); if (N.stam) ag.stam = Math.min(ag.stats.stamina, ag.stam + N.stam); if (N.ammo) ag.ammo = Math.max(ag.ammo, this.magOf(ag)); if (N.buff) { for (const a of this.agents) if (a.alive && a.team === ag.team && dist2(a.x, a.z, d.x, d.z) < 22) { addStatus(this, a, 'dmgUp', N.buff, .08, ag, { id: 'idol' }); addStatus(this, a, 'haste', N.buff, .06, ag, { id: 'idol' }); } this.emit('idol', { a: ag, g, d }); }
     this.ev('node', ag, { d, g });
   }
   hitDest(x, y, z, r, v, src) { for (const d of this.map.destructibles) if (!d.dead && Math.abs(d.x - x) < r + .6 && Math.abs(d.z - z) < r + .6 && Math.abs(d.y - y) < r + 1) this.damageDest(d, v, src); }
@@ -114,7 +117,7 @@ export class Sim {
     const mh = d.hp * (1 + l * G.hp + a.attr * G.bonusHp) + s.hp, f = a.maxHp ? a.hp / a.maxHp : 1; if (a.stats) a.hp = a.alive ? Math.max(1, a.hp + Math.max(0, mh - a.maxHp)) : a.hp; a.maxHp = mh; a.hp = Math.min(a.hp, mh); if (!Number.isFinite(f)) a.hp = mh; a.armor = d.armor + s.armor + l * .8; a.spirit = d.spirit + s.spirit + l * .65; a.stats = s;
   }
   gain(a, g, why, xp = g) {
-    a.gold += g; a.totalGold += g; a.rec.gold += g; this.teams[a.team].gold += g; if (g >= 15) this.ev('gold', a, { g, why });
+    a.gold += g; a.totalGold += g; a.rec.gold += g; this.teams[a.team].gold += g; if (g >= 15 || FORAGE.has(why)) this.ev('gold', a, { g, why });
     if (a.level < 30 && xp) { a.xp += xp * clamp(1 + ((this.meanLv || a.level) - a.level) * CATCHUP.k, CATCHUP.min, CATCHUP.max); while (a.level < 30 && a.xp >= XP[a.level + 1]) { a.level++; if (SKILL_LEVELS.includes(a.level)) a.points++; else a.attr++; this.recalcStats(a); this.ev('levelup', a, { l: a.level }); } }
   }
   canRank(a, i) { const b = a.abilities[i]; if (a.points <= 0) return false; if (i === 3) return b.rank < 3 && a.level >= ULT_LEVELS[b.rank]; return b.rank < 4 && a.level >= RANK_LEVELS[b.rank]; }

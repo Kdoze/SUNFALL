@@ -70,9 +70,16 @@ export const NODES = {
   vein: { name: 'Veio de Aetherium', hp: 440, gold: 58, share: .4, respawn: 95, radius: .95, height: 1.7, icon: 'crystal' },
   cache: { name: 'Caixote de suprimentos', hp: 150, gold: 26, share: .3, heal: .14, ammo: 1, respawn: 75, radius: .6, height: 1.1, icon: 'coin' },
   idol: { name: 'Ídolo Solar', hp: 1500, gold: 140, share: .5, buff: 40, respawn: 170, radius: 1.15, height: 3.1, icon: 'star' },
+  cart: { name: 'Vagonete de minério', hp: 620, gold: 78, share: .4, respawn: 125, radius: 1.05, height: 1.5, icon: 'crystal' },
+  cactus: { name: 'Cacto de ouro', hp: 200, gold: 30, share: .3, heal: .05, stam: 2, respawn: 80, radius: .6, height: 1.7, icon: 'coin' },
+  pot: { name: 'Jarro antigo', hp: 45, gold: 11, share: .25, respawn: 60, radius: .42, height: .95, icon: 'coin' },
   powder: { name: 'Barril de pólvora', hp: 40, boom: 4.4, dmg: 90, respawn: 60, radius: .5, height: 1.15 },
 };
 export const NODE_GROWTH = { hp: .05, gold: .035 };
+// Lascas de Aetherium: trilhas de cinco pedaços que se recolhem ao passar por cima. Quem completa a trilha ganha um bônus.
+export const SHARD = { gold: 6, full: 18, window: 14, respawn: 75, reach: 1.7 };
+// Caixas comuns do cenário também rendem um troco a quem quebra
+export const CRATE_GOLD = 8;
 export const CAMPS = {
   swarm: { mobs: [['escaravelho', -1.4, 0], ['escaravelho', 1.4, .3], ['escaravelho', 0, 1.6], ['escaravelho', .2, -1.5]], respawn: 65, first: 45 },
   small: { mobs: [['coiote', -1.6, 0], ['coiote', 1.6, .6], ['coiote', 0, 2]], respawn: 85, first: 75 },

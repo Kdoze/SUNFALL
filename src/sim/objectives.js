@@ -1,6 +1,6 @@
 // Objetivos neutros: Trem do Eclipse, Colosso de Ferro, Serpente Solar, eventos dinâmicos, baús, provisões e faróis.
-import { TRAIN, BOSSES, EVENTS, ECON } from '../data/config.js';
-import { clamp, yawTo, dampAngle, dist2 } from '../core/math.js';
+import { TRAIN, BOSSES, EVENTS, ECON, SHARD, NODE_GROWTH } from '../data/config.js';
+import { clamp, yawTo, dampAngle, angleDiff, dist2 } from '../core/math.js';
 import { Unit, damage, splash, addStatus, heal, knock } from './combat.js';
 import { LANES, LANE_NAMES, RAIL_X } from '../world/terrain.js';
 
@@ -10,7 +10,8 @@ const CARS = [{ t: 'loco', o: 0, len: 9.4 }, { t: 'cannon', o: -9.2, len: 8 }, {
 export class EclipseTrain {
   constructor(sim) { this.sim = sim; this.state = 'idle'; this.next = TRAIN.first; this.n = 0; this.prog = 0; this.owner = -1; this.cars = []; }
   get active() { return this.state !== 'idle' && this.state !== 'warn'; }
-  pos(d, o = {}) { const p = this.path; if (d >= 0) p.at(d, o); else { p.at(0, o); o.x += o.dx * d; o.z += o.dz * d; } o.y = this.sim.map.col.ground(o.x, o.z, o.y + 1.5, .5, 0, G); return o; }
+  // A altura vem do próprio trilho. Medir o chão aqui encontraria os vagões e faria o trem pular a cada quadro.
+  pos(d, o = {}) { const p = this.path; if (d >= 0) p.at(d, o); else { p.at(0, o); o.x += o.dx * d; o.z += o.dz * d; } return o; }
   step(dt) {
     const s = this.sim, t = s.time;
     if (this.state === 'idle') { if (t > this.next - TRAIN.warn) { this.state = 'warn'; s.emit('train_warn', { t: TRAIN.warn }); } return; }
@@ -18,7 +19,7 @@ export class EclipseTrain {
     if (this.state === 'station') return this.stationStep(dt);
     if (this.state === 'choose') { if (t > this.chooseUntil) this.choose(this.pickLane()); return; }
     if (this.state === 'moving') return this.move(dt);
-    if (this.state === 'leaving' && t > this.goneAt) this.remove();
+    if (this.state === 'leaving') { if (this.v > 0) { this.v = Math.max(0, this.v - 5 * dt); this.d += this.v * dt; this.place(this.v > 0 ? dt : 0); } if (t > this.goneAt) this.remove(); }
   }
   arrive() {
     const s = this.sim; this.n++; this.state = 'station'; this.prog = 0; this.capTeam = -1; this.owner = -1; this.path = s.map.rails.mid[0]; this.d = 13; this.stateT = s.time; const k = 1 + (this.n - 1) * .3 + s.time / 60 * .015; this.k = k;
@@ -29,8 +30,8 @@ export class EclipseTrain {
   }
   place(dt) {
     let ci = 0; for (const c of this.cars) {
-      const f = this.pos(this.d + c.o + c.len * .3, {}), b = this.pos(this.d + c.o - c.len * .3, {}), x = (f.x + b.x) / 2, y = (f.y + b.y) / 2, z = (f.z + b.z) / 2, yaw = yawTo(f.x - b.x, f.z - b.z);
-      c.vx = dt ? (x - c.x) / dt : 0; c.vy = dt ? (y - c.y) / dt : 0; c.vz = dt ? (z - c.z) / dt : 0; c.x = x; c.y = y; c.z = z; c.yaw = yaw; c.pitch = Math.atan2(f.y - b.y, c.len * .6); const cs = Math.cos(yaw), sn = Math.sin(yaw);
+      const f = this.pos(this.d + c.o + c.len * .3, {}), b = this.pos(this.d + c.o - c.len * .3, {}), x = (f.x + b.x) / 2, y = (f.y + b.y) / 2, z = (f.z + b.z) / 2, yaw = yawTo(f.x - b.x, f.z - b.z), pitch = Math.atan2(f.y - b.y, c.len * .6);
+      c.vx = dt ? (x - c.x) / dt : 0; c.vy = dt ? (y - c.y) / dt : 0; c.vz = dt ? (z - c.z) / dt : 0; c.vw = dt ? angleDiff(c.yaw, yaw) / dt : 0; c.vp = dt ? (pitch - (c.pitch || 0)) / dt : 0; c.x = x; c.y = y; c.z = z; c.yaw = yaw; c.pitch = pitch; const cs = Math.cos(yaw), sn = Math.sin(yaw);
       for (const q of c.cols) { q.x = x + q.o.ox * cs + q.o.oz * sn; q.z = z - q.o.ox * sn + q.o.oz * cs; q.y0 = y + q.o.y0; q.y1 = y + q.o.y1; q.c = cs; q.s = sn; q.yaw = yaw; q.vx = c.vx; q.vz = c.vz; q.vy = c.vy; }
       const u = c.t === 'loco' ? this.engine : c.t === 'cannon' ? this.cannons[ci++] : null; if (u) { u.x = x + (c.t === 'loco' ? -sn * 1.2 : 0); u.z = z + (c.t === 'loco' ? -cs * 1.2 : 0); u.y = y + .4; if (c.t === 'loco') u.yaw = yaw; c.unit = u; }
     }
@@ -39,7 +40,7 @@ export class EclipseTrain {
   stationStep(dt) {
     const s = this.sim, n = [0, 0]; for (const a of s.agents) if (this.inZone(a) && !a.fx.spectral) n[a.team]++; this.count = n; this.contested = n[0] > 0 && n[1] > 0;
     if (!this.contested) { const t = n[0] ? 0 : n[1] ? 1 : -1; if (t >= 0) { const v = dt * (1 + .12 * (n[t] - 1)); if (this.capTeam === t || this.prog <= 0) { this.capTeam = t; this.prog += v; } else { this.prog -= v * 2; } } else this.prog = Math.max(0, this.prog - dt * .5); }
-    if (this.prog >= TRAIN.capture) { this.owner = this.capTeam; this.state = 'choose'; this.chooseUntil = s.time + TRAIN.chooseTime; for (const a of s.agents) if (a.team === this.owner && this.inZone(a)) { a.rec.objectives++; s.gain(a, ECON.train, 'trem'); } s.emit('train_captured', { team: this.owner }); }
+    if (this.prog >= TRAIN.capture) { this.owner = this.capTeam; this.state = 'choose'; if (this.owner) { /* parte para o oeste: a composição inverte aqui, parada e coberta pelo vapor */ this.path = s.map.rails.mid[1]; this.place(0); s.emit('train_turn', {}); } this.chooseUntil = s.time + TRAIN.chooseTime; for (const a of s.agents) if (a.team === this.owner && this.inZone(a)) { a.rec.objectives++; s.gain(a, ECON.train, 'trem'); } s.emit('train_captured', { team: this.owner }); }
     else if (s.time - this.stateT > 150) { s.emit('train_leave', {}); this.remove(); }
   }
   pickLane() { // melhor rota segundo o estado das estruturas adversárias
@@ -137,6 +138,14 @@ export function stepPickups(sim, dt) {
   for (const c of sim.chests) if (t >= c.next) for (const a of sim.agents) if (a.alive && Math.abs(a.x - c.x) < 1.7 && Math.abs(a.z - c.z) < 1.7 && Math.abs(a.y - c.y) < 2.2) { c.next = t + 170; const g = ECON.chest + t / 60 * ECON.chestGrow; sim.gain(a, g, 'baú'); a.rec.chests++; const b = sim.rng.pick(['haste', 'dmgUp', 'resist']); addStatus(sim, a, b, 20, b === 'haste' ? .1 : .08, a, { id: 'chest' }); sim.emit('chest', { a, g, c }); break; }
   for (const p of sim.pickups) if (t >= p.next) for (const a of sim.agents) if (a.alive && a.hp < a.maxHp * .92 && Math.abs(a.x - p.x) < 1.6 && Math.abs(a.z - p.z) < 1.6 && Math.abs(a.y - p.y) < 2.2) { p.next = t + 50; heal(sim, a, a.maxHp * .2, null); a.ammo = sim.magOf(a); sim.ev('pickup', a, {}); break; }
   for (let i = sim.nuggets.length - 1; i >= 0; i--) { const n = sim.nuggets[i]; for (const a of sim.agents) if (a.alive && Math.abs(a.x - n.x) < 1.6 && Math.abs(a.z - n.z) < 1.6 && Math.abs(a.y - n.y) < 2.5) { sim.nuggets.splice(i, 1); sim.gain(a, ECON.goldRush, 'pepita'); sim.ev('nugget', a, {}); break; } }
+  // Lascas: recolhidas ao passar por cima; a trilha completa em sequência paga um bônus
+  for (const T of sim.trails) for (const a of sim.agents) {
+    if (!a.alive || Math.abs(a.x - T.x) > T.r || Math.abs(a.z - T.z) > T.r) continue;
+    for (const p of T.pts) if (t >= p.next && Math.abs(a.x - p.x) < SHARD.reach && Math.abs(a.z - p.z) < SHARD.reach && Math.abs(a.y - p.y) < 2.4) {
+      const k = 1 + t / 60 * NODE_GROWTH.gold; if (T.by === a && t - T.at < SHARD.window) T.n0++; else { T.by = a; T.n0 = 1; } T.at = t; p.next = t + SHARD.respawn; sim.gain(a, SHARD.gold * k, 'lascas'); sim.ev('shard', a, { p, n: T.n0 });
+      if (T.n0 >= T.pts.length) { sim.gain(a, SHARD.full * k, 'lascas'); a.rec.nodes = (a.rec.nodes || 0) + 1; sim.ev('trail', a, { T, p }); T.by = null; T.n0 = 0; for (const q of T.pts) q.next = p.next; }
+    }
+  }
   for (const b of sim.beacons) {
     let n = [0, 0]; for (const a of sim.agents) if (a.alive && dist2(a.x, a.z, b.x, b.z) < 4 && Math.abs(a.y - b.y) < 3) n[a.team]++; const tm = n[0] && !n[1] ? 0 : n[1] && !n[0] ? 1 : -1;
     if (tm >= 0 && !(b.team === tm && b.until > t + 60)) { if (b.cap !== tm) { b.cap = tm; b.prog = 0; } b.prog += dt * 3; if (b.prog >= 2.6) { b.team = tm; b.until = t + 85; b.prog = 0; for (const a of sim.agents) if (a.team === tm && a.alive && dist2(a.x, a.z, b.x, b.z) < 4) { a.rec.objectives++; sim.gain(a, 40, 'farol'); } sim.emit('beacon', { team: tm, b }); } } else if (tm < 0) b.prog = 0; if (b.until <= t) b.team = -1;

@@ -64,6 +64,13 @@ export function nextBuy(order, items, gold) {
   }
   return null;
 }
+// O que a próxima visita à loja compra com o ouro de agora (now), o item seguinte com o que falta para ele (next) e os que vêm depois (later)
+export function plan(order, items, gold, ahead = 4) {
+  let own = items.slice(), g = gold; const now = [], later = [], take = q => { own = own.filter(o => o !== ITEM[q.id].from); own.push(q.id); };
+  for (let i = 0; i < 12; i++) { const n = nextBuy(order, own, g); if (!n || !n.ok) break; now.push(n); g -= n.cost; take(n); }
+  while (later.length <= ahead) { const n = nextBuy(order, own, Infinity); if (!n) break; later.push({ id: n.goal, cost: n.cost }); take(n); }
+  const f = later.shift(); return { now, next: f ? { ...f, have: Math.min(g, f.cost) } : null, later: later.map(q => q.id) };
+}
 // Momento da partida em que cada item entra, pelo custo acumulado
 export function phases(items) {
   const out = [['Começo', []], ['Meio', []], ['Final', []]]; let own = [], sum = 0; for (const id of items) { const it = ITEM[id]; if (!it) continue; sum += itemCost(it, own); own = own.filter(o => o !== it.from); own.push(id); out[sum <= 4200 ? 0 : sum <= 15000 ? 1 : 2][1].push(id); }

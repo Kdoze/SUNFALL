@@ -6,7 +6,7 @@ import { clamp, clamp01, dist2, yawTo, RNG } from '../core/math.js';
 import { AGENT } from '../data/agents.js';
 import { DUOS } from '../data/chat.js';
 import { ITEM, itemCost, canEquip } from '../data/items.js';
-import { current, nextBuy, has } from '../data/builds.js';
+import { current, nextBuy, has, plan } from '../data/builds.js';
 import { chooseNext } from '../ai/shopping.js';
 const DT = 1 / 60;
 
@@ -55,6 +55,11 @@ export class Session {
     const me = this.me; this.queue = this.queue.filter(id => !has(id, me.items)); const n = nextBuy([...this.queue, ...this.build().items], me.items, me.gold); if (n) return n;
     /* Build completa: segue a sugestão para esta partida */
     const t = this.sim.time; if (!this.extra || t - this.extraT > 12 || has(this.extra, me.items)) { this.extra = this.suggest(); this.extraT = t; } const it = ITEM[this.extra]; if (!it || canEquip(it, me.items)) return null; const cost = itemCost(it, me.items); return { id: it.id, goal: it.id, cost, ok: me.gold >= cost, extra: true };
+  }
+  // Resumo para a tela: o que entra na próxima visita à loja e o que vem depois
+  plan() {
+    const me = this.me, x = this.next(), P = plan([...this.queue, ...this.build().items], me.items, me.gold); if (P.now.length || P.next || !x) return P;
+    return x.ok ? { now: [x], next: null, later: [], extra: true } : { now: [], next: { id: x.goal, cost: x.cost, have: me.gold }, later: [], extra: true };
   }
   // Compra automática: uma por vez, sempre na loja da base, em um comerciante ou à espera do renascimento
   autoShop() { const n = this.next(); if (!n || !n.ok || this.sim.buy(this.me, n.id)) return; if (this.hud) this.hud.bought(n); }

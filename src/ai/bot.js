@@ -46,7 +46,7 @@ export class Brain {
   update(dt) {
     const { sim, a } = this, t = sim.time, inp = a.input; if (!a.alive) { if (!this.deadShop || t - this.deadShop > 3) { this.deadShop = t; levelUp(this); shop(this); } this.goal = null; return; }
     inp.mx = inp.mz = 0; inp.fire = inp.aim = inp.crouch = inp.jumpHold = inp.mantle = false; this.pressure = Math.max(0, this.pressure - dt * .55); if (sim.over) { this.aim.update(dt, a.yaw, 0, false); return; }
-    this.per.update(dt); this.thinkT -= dt; this.tacT -= dt; if (this.thinkT <= 0) { this.thinkT = this.diff.think * this.rng.range(.75, 1.25); this.think(); } if (this.tacT <= 0) { this.tacT = .1 + this.rng.next() * .04; this.assess(); const pi = this.int; this.int = {}; this.trace.length = 0; this.tree.run(this, this.trace); if (this.int.keep) this.int = pi; this.abilities(); }
+    this.per.update(dt); this.thinkT -= dt; this.tacT -= dt; if (this.thinkT <= 0) { this.thinkT = this.diff.think * this.rng.range(.75, 1.25); this.think(); } if (this.tacT <= 0) { this.tacT = .1 + this.rng.next() * .04; this.assess(); const pi = this.int; this.int = {}; this.trace.length = 0; this.tree.run(this, this.trace); if (this.int.keep) this.int = pi; else this.forage(); this.abilities(); }
     this.motor(dt); this.watch(dt);
   }
   // ---------- estratégia ----------
@@ -250,8 +250,16 @@ export class Brain {
   g_reinforce(g, c) { const { a } = this; if (this.go(g.x + this.lat * 4, undefined, g.z + this.lat * 4, 7, { danger: .9 })) { this.thinkT = 0; return; } if (dist2(a.x, a.z, g.x, g.z) < 60) { const T = this.troopTarget(Math.max(22, c.E)); if (T) { this.int.target = T; this.int.fire = true; } } }
   g_defend(g, { E }) { const { a, sim } = this, S = g.u, s = a.team ? 1 : -1, q = { x: S.x + s * 5, z: S.z + this.lat * 6 }; const T = this.troopTarget(Math.max(24, E * 1.2)); if (T && dist2(T.x, T.z, S.x, S.z) < 38) { this.int.target = T; this.int.fire = true; this.int.strafe = true; this.go(S.x + (T.x - S.x) * .25 + s * 2, S.y, S.z + (T.z - S.z) * .25 + this.lat * 4, 3); if (E < 9) this.go(T.x, T.y, T.z, 2); } else { this.go(q.x, S.y, q.z, 3); this.int.hold = true; } }
   g_mine(g, { E, t }) {
+    if (g.trail) { const { a } = this; let b = null, bd = 1e9; for (const q of g.trail.pts) if (t >= q.next) { const d = dist2(q.x, q.z, a.x, a.z) + Math.abs(q.y - a.y) * 2; if (d < bd) { bd = d; b = q; } } if (!b || t - g.t0 > 30) { this.failed[g.key] = t + 50; this.thinkT = 0; return; } this.go(b.x, b.y, b.z, .5); return; }
     const { a, sim } = this, n = g.node, u = n.u; if (n.dead) { this.thinkT = 0; return; } if (t - g.t0 > 30) { this.failed[g.key] = t + 50; this.thinkT = 0; return; }
     const d = dist2(a.x, a.z, u.x, u.z), R = E < 9 ? 1.9 + u.radius : Math.min(E * .75, 13), see = d < R + 3 && sim.map.col.los(a.x, a.y + 1.5, a.z, a.x + (u.x - a.x) * Math.max(0, d - u.radius - .4) / (d || 1), u.y + u.height * .6, a.z + (u.z - a.z) * Math.max(0, d - u.radius - .4) / (d || 1), a.team); if (!see) this.go(u.x, u.y, u.z, E < 9 ? R - .5 : Math.max(2.4, Math.min(R, d - 2))); else this.int.hold = true; if (see) { this.int.target = u; this.int.fire = true; }
+  }
+  // Coleta de passagem: sem inimigo por perto, quebra o que está ao alcance sem largar o caminho; de perto, desvia alguns metros
+  forage() {
+    const { a, sim, int: I, goal: g } = this, t = sim.time; if (I.target || I.fleeing || this.near.length || this.pressure > .15 || a.ride || a.channel || t - a.lastAgentHit < 5 || !g || !PASSING.has(g.type) || (g.type === 'heal' && a.hp < a.maxHp * .35)) { this.fo = null; return; }
+    const E = a.mecha ? 20 : a.def.range, R = E < 9 ? 2.4 : Math.min(E * .75, 13), P = this.p.key === 'farm' ? 1.5 : 1; let n = this.fo; if (n && (n.dead || t > this.foT || dist2(n.x, n.z, a.x, a.z) > R + 7)) n = this.fo = null;
+    if (!n && t > (this.foN || 0)) { this.foN = t + .4 + this.rng.next() * .3; let bd = R + (E < 9 ? 4.5 : 1.5) * P; for (const q of sim.nodes) { if (q.dead || q.node === 'idol' || Math.abs(q.x - a.x) > bd || Math.abs(q.z - a.z) > bd || Math.abs(q.y - a.y) > 3 || q.hp > 300 * P) continue; const d = dist2(q.x, q.z, a.x, a.z); if (d < bd && sim.map.col.los(a.x, a.y + 1.5, a.z, a.x + (q.x - a.x) * Math.max(0, d - q.u.radius - .4) / (d || 1), q.y + .2, a.z + (q.z - a.z) * Math.max(0, d - q.u.radius - .4) / (d || 1), a.team)) { bd = d; n = q; } } if (n) { this.fo = n; this.foT = t + 4.5; } }
+    if (!n) return; I.target = n.u; I.fire = true; I.hold = false; if (dist2(n.x, n.z, a.x, a.z) > R + n.u.radius) this.go(n.x, n.y - n.h / 2, n.z, Math.max(1.4, R - 1));
   }
   g_jungle(g, { E, hp, t }) {
     const { a } = this, c = g.camp, d = dist2(a.x, a.z, c.x, c.z); if (!c.alive.length) { this.thinkT = 0; return; } if (hp < .32) { this.campSkip[c.id] = t + 60; this.thinkT = 0; return; } let T = null, bd = 1e9; for (const m of c.alive) if (m.alive) { const q = dist2(m.x, m.z, a.x, a.z) + m.hp / m.maxHp * 4 - (m === this.tt ? 3 : 0); if (q < bd) { bd = q; T = m; } } this.tt = T; if (d > Math.max(10, E * .9) + 4 || !T) { this.go(c.x, undefined, c.z, Math.max(3, E * .6)); return; }
@@ -337,5 +345,6 @@ export class Brain {
   }
 }
 const ART = { sentinel: 'a Sentinela', guardian: 'o Guardião', bastion: 'o Bastião', generator: 'o Gerador', core: 'o Coração' };
+const PASSING = new Set(['farm', 'push', 'split', 'reinforce', 'shop', 'heal', 'plan', 'train', 'jungle', 'chest', 'pickup', 'beacon', 'order', 'group']);
 export const NAMES = { farm: 'farmar rota', push: 'pressionar estrutura', split: 'dividir pressão', defend: 'defender', reinforce: 'reforçar rota', jungle: 'limpar acampamento', mine: 'coletar recurso', train: 'disputar o trem', escort: 'escoltar trem', sabotage: 'sabotar trem', contest: 'contestar chefe', plan: 'seguir plano', gank: 'emboscar', ambush: 'preparar emboscada', help: 'ajudar aliado', heal: 'recuperar', shop: 'comprar', pickup: 'pegar provisões', chest: 'abrir baú', beacon: 'capturar farol', goldrush: 'febre do ouro', revive: 'ressuscitar', order: 'atender pedido' };
 export { DEG, fwdX, fwdZ, val, rangeOf, R, OK };

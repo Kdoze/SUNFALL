@@ -130,7 +130,7 @@ export function buildMap() {
   const map = {
     terrain, col, rng, vis: [], props: [], destructibles: [], buildings: [], lanes: buildLanePaths(),
     rails: { top: [buildRailPath('top', 1), buildRailPath('top', -1)], mid: [buildRailPath('mid', 1), buildRailPath('mid', -1)], bot: [buildRailPath('bot', 1), buildRailPath('bot', -1)] },
-    camps: [], chests: [], pickups: [], merchants: [], beacons: [], pads: [], lifts: [], ziplines: [], bushes: [], mists: [], structures: [], goldRush: [], collapses: [], crystals: [],
+    camps: [], chests: [], pickups: [], merchants: [], beacons: [], pads: [], lifts: [], ziplines: [], bushes: [], mists: [], structures: [], goldRush: [], trails: [], collapses: [], crystals: [],
     spawns: [{ x: -352, y: 6, z: 0 }, { x: 352, y: 6, z: 0 }], fountainR: 15,
     bosses: { colosso: { x: 0, z: -106, r: 23 }, serpente: { x: 0, z: 107, r: 25 } },
     station: { x: 0, z: 0, hx: 20, hz: 9.5 },
@@ -147,7 +147,7 @@ export function buildMap() {
   scatter(B, map, H);
   // Limites invisíveis do mundo jogável
   for (const s of [-1, 1]) { col.box(s * 384, 0, 2, 300, -30, 90, 0, { mat: 'none', see: true }); col.box(0, s * 284, 400, 2, -30, 90, 0, { mat: 'none', see: true }); }
-  col.build();
+  col.build(); trails(map); levelRails(map);
   map.zoneAt = zoneAt; map.inBush = (x, z) => { for (const b of map.bushes) if ((x - b.x) ** 2 + (z - b.z) ** 2 < b.r * b.r) return b; return null; };
   map.mistAt = (x, z) => { let k = 0; for (const m of map.mists) k = Math.max(k, clamp((m.r - Math.hypot(x - m.x, z - m.z)) / 6, 0, 1)); return k; };
   map.isWater = (x, z, y) => z > 148 && y < WATER_Y + .1 && H(x, z) < WATER_Y;
@@ -258,7 +258,7 @@ function canyon(B, map, H) {
     B.building({ x: 146, z: -228, w: 13, d: 11, floors: 2, tint: 0x7d5a3c, name: 'MINA DO ECO', mat: 'planks', balcony: false, roofTint: 0x54382a });
     B.building({ x: 206, z: -224, yaw: 0, w: 12, d: 11, floors: 2, tint: 0x8d6b45, name: side ? 'POSTO DO CORVO' : 'GARIMPO 83', mat: 'planks', roofTint: 0x54382a });
     B.solid('locowreck', 66, 0, -224.5, .22, 1, { hx: 2, hz: 5.2, h: 3 });
-    for (const [x, z, s] of [[118, -218, 1.2], [160, -193, 1.1], [194, -194, 1.4], [74, -192, 1.2], [56, -218, 1.3], [14, -217, 1.2], [230, -170, 1.3], [92, -193, .9], [142, -196, 1]]) B.solid('rock', x, -.2, z, x * 7 % 6, s, { r: 1.25 * s, h: 2 * s, mat: 'rock' });
+    for (const [x, z, s] of [[118, -218, 1.2], [160, -193, 1.1], [194, -194, 1.4], [74, -192, 1.2], [56, -218, 1.3], [14, -217, 1.2], [231.5, -171, 1.3], [92, -193, .9], [142, -196, 1]]) B.solid('rock', x, -.2, z, x * 7 % 6, s, { r: 1.25 * s, h: 2 * s, mat: 'rock' });
     for (const [x, z] of [[78, -214], [114, -198], [138, -217], [166, -197], [200, -214], [20, -200], [52, -196]]) B.solid('crate', x, H(m * x, z) - .05, z, x % 2, 1.2, { hx: .66, hz: .66, h: 1.32 }, { hp: 200 });
     for (const [x, z, y] of [[84, -250, 10], [98, -230, 10], [74, -234, 10], [180, -236, 10], [196, -246, 10], [94, -178, 10], [86, -168, 10], [150, -176, 10], [168, -163, 10], [8, -240, 10]]) B.solid('rock', x, H(m * x, z) - .25, z, x, .8, { r: 1, h: 1.55, mat: 'rock' });
     B.solid('minecart', 130, 0, -200, .4, 1, { hx: .7, hz: 1.1, h: 1.3, mat: 'metal' }); B.solid('minecart', 210, 0, -200, 1.2, 1, { hx: .7, hz: 1.1, h: 1.3, mat: 'metal' });
@@ -290,7 +290,7 @@ function jungles(B, map, H) {
     // --- Sul: Dunas da Serpente, ruínas ancestrais ---
     const by = y(112, 97) - .6;
     B.at(112, by, 97, .2, () => { B.box(0, 0, 8.5, 8.5, 0, 1.9, 'sandstone', {}); B.box(0, 0, 6, 6, 1.9, 3.5, 'sandstone', {}); B.box(0, 0, 3.6, 3.6, 3.5, 5.1, 'sandstone', {}); B.ramp(0, 7.4, 1.4, 5, 0, 5.1, 'sandstone', { yaw: PI, base: 0, steps: 16 }); });
-    for (const [x, z, h] of [[84, 92, 4], [90, 110, 6], [138, 92, 5], [136, 112, 3.4], [156, 84, 5.5], [184, 100, 6], [196, 108, 3], [208, 86, 5], [60, 78, 5], [52, 120, 4.5], [72, 134, 5.5], [168, 132, 4], [226, 120, 5]]) B.solid('pillar', x, y(x, z) - .3, z, 0, 1, { r: .85, h: h + .3, mat: 'stone' }, { h: h + .3 });
+    for (const [x, z, h] of [[84, 92, 4], [90, 110, 6], [138, 92, 5], [136, 112, 3.4], [156, 84, 5.5], [184, 100, 6], [196, 108, 3], [208, 86, 5], [59, 78, 5], [52, 120, 4.5], [72, 134, 5.5], [168, 132, 4], [226, 120, 5]]) B.solid('pillar', x, y(x, z) - .3, z, 0, 1, { r: .85, h: h + .3, mat: 'stone' }, { h: h + .3 });
     for (const [x, z, a] of [[150, 104, .3], [84, 126, 1.2], [200, 70, 0], [48, 98, 1.4]]) { B.at(x, y(x, z) - .2, z, a, () => { B.box(-2.6, 0, .75, .75, 0, 4.4, 'sandstone', {}); B.box(2.6, 0, .75, .75, 0, 4.4, 'sandstone', {}); B.box(0, 0, 3.6, .8, 4.4, 5.3, 'sandstone', {}); }); }
     for (const [x, z, a, l] of [[124, 76, .2, 5], [172, 116, 1.3, 6], [98, 142, .1, 5], [216, 104, .6, 5], [70, 104, 1.5, 4]]) B.box(x, z, l, .6, y(x, z) - .6, y(x, z) + 1.5, 'sandstone', { yaw: a });
     for (const [x, z, s] of [[116, 124, 1.5], [190, 74, 1.5], [146, 124, 1.4], [222, 78, 1.6], [58, 92, 1.3], [232, 132, 1.7]]) B.solid('rock', x, y(x, z) - .3, z, x, s, { r: 1.25 * s, h: 2 * s, mat: 'rock' });
@@ -328,7 +328,7 @@ function swamp(B, map, H) {
     // Cristais gigantes de Aetherium
     for (const [x, z, s] of [[24, 176, 1.5], [54, 180, 1.2], [92, 236, 1.9], [104, 244, 1.3], [160, 238, 2.1], [172, 246, 1.4], [142, 206 + 6, 1], [190, 214, 1.2], [226, 218, 1.8], [10, 242, 1.7], [36, 246, 1.5], [178, 166, 1.3], [66, 168, 1.1]]) { B.solid('crystal', x, y(x, z) - .5, z, x, s, { r: .95 * s, h: 3.6 * s, mat: 'crystal' }, { light: true }); map.crystals.push({ x: m * x, z, r: 9 }); }
     for (const [x, z] of [[48, 206 - 22 + 34, 1], [76, 224], [84, 246], [118, 244], [150, 248], [168, 202 + 8], [206, 248], [214, 214], [232, 160], [192, 194 - 34], [128, 160], [96, 162], [54, 160], [30, 164], [238, 194]]) B.solid('swamptree', x, y(x, z) - .3, z, x * 5, r.range(.9, 1.3), { r: .55, h: 6 });
-    for (const [x, z] of [[72, 198], [118, 208], [142, 194], [164, 198], [200, 206], [28, 196], [98, 198 + 11]]) B.solid('crate', x, y(x, z) - .1, z, x % 3, 1.15, { hx: .63, hz: .63, h: 1.26 }, { hp: 200 });
+    for (const [x, z] of [[75, 196], [118, 208], [142, 194], [164, 198], [200, 206], [28, 196], [98, 198 + 11]]) B.solid('crate', x, y(x, z) - .1, z, x % 3, 1.15, { hx: .63, hz: .63, h: 1.26 }, { hp: 200 });
     for (const [x, z, s] of [[60, 194, 1], [126, 192, 1.1], [174, 212, 1.2], [214, 196, 1.2], [78, 214, 1]]) B.solid('rock', x, y(x, z) - .3, z, x, s, { r: 1.25 * s, h: 2 * s, mat: 'rock' }, { moss: 1 });
     map.mists.push({ x: m * 62, z: 236, r: 26 }, { x: m * 152, z: 234, r: 26 }, { x: m * 20, z: 236, r: 22 }, { x: m * 176, z: 172, r: 16 });
     map.bushes.push(...[[44, 214, 4.5], [88, 216, 4.5], [108, 194 + 24, 4.5], [156, 212, 5], [190, 186, 4.5], [70, 188 + 24, 4], [36, 190, 4], [204, 216, 5], [140, 186, 4], [66, 178, 4], [226, 186, 4], [120, 248, 4.5], [52, 248, 4.5]].map(b => ({ x: m * b[0], z: b[1], r: b[2], kind: 'reed' })));
@@ -374,14 +374,42 @@ function structures(map, H) {
 
 // Pontos de coleta: veios na mata, caixotes ao lado das rotas, ídolos disputados e barris de pólvora perto das brigas.
 const HARVEST = {
-  vein: [[60, -92], [154, -72], [198, -96], [114, -118], [226, -58], [62, 100], [152, 92], [199, 127], [110, 134], [228, 66], [119, -242], [10, -225], [84, 230], [172, 226], [26, 212]],
-  cache: [[62, -36], [98, 36], [142, -34], [162, 36], [72, -213], [156, -215], [56, 212], [146, 210], [118, -74], [140, 66]],
-  idol: [[64, -72], [66, 70]],
+  vein: [[58.6, -92], [154, -72], [198, -96], [114, -118], [226, -58], [73.4, 104.6], [152, 92], [199, 127], [110, 134], [228, 66], [119, -242], [10, -225], [84, 230], [172, 226], [26, 212]],
+  cache: [[72, -40], [98, 36], [142, -34], [162, 36], [72, -213], [156, -215], [56, 212], [146, 210], [118, -74], [140, 66]],
+  idol: [[65, -72], [66, 70]],
+  cart: [[176, -238], [80, -172], [206, -178], [182, -52], [182, 44], [140, -112], [140, 110], [98, 170]],
+  cactus: [[56, -160], [188, -154], [98, -148], [224, -124], [50, -130], [176, -70], [200, -58], [128, 86], [44, 104], [200, 62], [212, 146], [86, 146]],
   powder: [[132, -214], [62, -197], [106, -8], [164, 10.2], [130, 190], [74, 192]],
 };
+// Grupos de três jarros: quebram com um ou dois tiros
+const POTS = [[110, -220], [146, -196], [56, -196], [230, -202], [80, -64], [158, -106], [80, -124], [80, -34], [128, 32], [146, -52], [212, 26], [212, -22], [92, 56], [158, 74], [80, 92], [182, 116], [44, 182], [134, 188], [194, 176], [230, 188], [104, 212], [212, 236]];
+// Trilhas de lascas, muitas no alto ou fora do caminho: [x, z] de cada pedaço e a altura de onde procurar o chão
+const TRAILS = [
+  { n: 'telhado', y: 13.5, p: [[46, -26], [53, -26], [49.5, -22.5], [46, -19], [53, -19]] },
+  { n: 'cobertura da estação', y: 6.6, p: [[3, 6], [6, 6], [9, 6], [12, 6], [15, 6]] },
+  { n: 'ponte alta do cânion', y: 11, p: [[99, -219], [99, -211], [99, -203], [99, -195], [99, -187]] },
+  { n: 'leito seco', y: -9.5, p: [[36, -236], [36, -228], [38, -190], [38, -181], [38, -172]] },
+  { n: 'mirante da mata', y: 5, p: [[169, -122], [176, -122], [172.5, -118.5], [169, -115], [176, -115]] },
+  { n: 'trilha da mata', p: [[50, -106], [58, -112], [66, -118], [74, -123], [82, -128]] },
+  { n: 'mata de fora', p: [[206, -76], [208, -84], [210, -92], [214, -100], [219, -108]] },
+  { n: 'trilha das dunas', p: [[44, 86], [52, 90], [60, 92], [68, 92], [76, 98]] },
+  { n: 'dunas de fora', p: [[182, 62], [188, 69], [194, 76], [201, 83], [207, 91]] },
+  { n: 'aqueduto', y: 4.4, p: [[3, 230], [9, 230], [15, 230], [21, 230], [27, 230]] },
+  { n: 'palafitas', y: 4, p: [[78, 177], [84, 177], [90, 177], [111, 177], [117, 177]] },
+  { n: 'fundo do pântano', p: [[158, 250], [167, 249], [176, 248], [185, 248], [194, 248]] },
+];
+function trails(map) {
+  const g = {}; for (const [i, T] of TRAILS.entries()) for (const s of [-1, 1]) map.trails.push({ n: T.n, id: i * 2 + (s > 0 ? 1 : 0), pts: T.p.map(([x, z]) => { const h = map.terrain.height(s * x, z); g.h = h; map.col.ground(s * x, z, T.y ?? h + 1.2, .3, .3, g); return { x: s * x, y: g.h, z }; }) });
+}
+// Trilhos assentados no chão, com subidas suaves: o desenho e o trem usam esta mesma linha
+function levelRails(map) {
+  const g = {}, keep = map.destructibles.map(d => d.col.off); map.destructibles.forEach(d => { d.col.off = true; });
+  for (const l in map.rails) map.rails[l] = map.rails[l].map(p => { const n = Math.ceil(p.length / 1.5), Q = Array.from({ length: n + 1 }, (_, i) => { const q = p.at(p.length * i / n); return { x: q.x, z: q.z, y: map.col.ground(q.x, q.z, q.y + 1.5, 1.2, 0, g) }; }); const sm = (y, k) => y.map((_, i) => { let s = 0, w = 0; for (let j = -k; j <= k; j++) { const v = y[clamp(i + j, 0, n)], u = k + 1 - Math.abs(j); s += v * u; w += u; } return s / w; }); const Y = sm(sm(Q.map(q => q.y), 4), 3); return new Path(Q.map((q, i) => ({ x: q.x, y: Y[i], z: q.z }))); });
+  map.destructibles.forEach((d, i) => { d.col.off = keep[i]; });
+}
 function harvest(B, map, H) {
-  const S = { vein: ['veio', .95, 1.7, 'crystal'], cache: ['suprimento', .62, 1.15, 'wood'], idol: ['idolo', 1.1, 3.1, 'stone'], powder: ['polvora', .5, 1.15, 'wood'] };
-  B.mirror(side => { const m = side ? 1 : -1; for (const k in HARVEST) for (const [x, z] of HARVEST[k]) { const [t, r, h, mat] = S[k]; B.solid(t, x, H(m * x, z) - .08, z, (x * 7 + z * 3) % 6, 1, { r, h, mat }, { hp: 100, node: k, light: k === 'vein' || k === 'idol' }); } });
+  const S = { vein: ['veio', .95, 1.7, 'crystal'], cache: ['suprimento', .62, 1.15, 'wood'], idol: ['idolo', 1.1, 3.1, 'stone'], powder: ['polvora', .5, 1.15, 'wood'], cart: ['vagonete', 1, 1.5, 'metal'], cactus: ['cactoouro', .5, 1.7, 'wood'], pot: ['jarro', .38, .95, 'stone'] }, L = { ...HARVEST, pot: POTS.flatMap(([x, z], i) => [[0, 0], [1.5, .5], [.35, 1.6]].map(([a, b]) => { const r = i * 2.1, c = Math.cos(r), s = Math.sin(r); return [x + a * c - b * s, z + a * s + b * c]; })) };
+  B.mirror(side => { const m = side ? 1 : -1; for (const k in L) for (const [x, z] of L[k]) { const [t, r, h, mat] = S[k]; B.solid(t, x, H(m * x, z) - .08, z, (x * 7 + z * 3) % 6, 1, { r, h, mat }, { hp: 100, node: k, light: k === 'vein' || k === 'idol' || k === 'cart' }); } });
 }
 
 function scatter(B, map, H) {
@@ -398,6 +426,7 @@ function scatter(B, map, H) {
     for (const p of map.pads) if (dist2(Math.abs(p.x), p.z, x, z) < 4 || dist2(Math.abs(p.to.x), p.to.z, x, z) < 3) return false;
     for (const p of [...map.camps, ...map.chests, ...map.pickups, ...map.merchants, ...map.beacons]) if (dist2(Math.abs(p.x), p.z, x, z) < 5 + rad) return false;
     for (const p of map.lifts) if (dist2(Math.abs(p.x), p.z, x, z) < 4) return false;
+    for (const T of TRAILS) for (const p of T.p) if (dist2(p[0], p[1], x, z) < 1.6 + rad) return false;
     for (const c of col.list) if (c.x > -4 && dist2(c.x, c.z, x, z) < c.r + rad + 1.4) return false;
     for (const t of taken) if (dist2(t.x, t.z, x, z) < t.r + rad + 1.2) return false;
     const h = H(x, z); if (Math.abs(H(x + 1.5, z) - h) > .7 || Math.abs(H(x, z + 1.5) - h) > .7) return false;

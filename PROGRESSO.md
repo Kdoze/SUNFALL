@@ -12,14 +12,14 @@ Estado do jogo por área. **Pronto** significa implementado e exercitado em test
 - Economia contra bola de neve: abates pagam menos no fim de jogo, o time divide um butim, a experiência alcança quem ficou para trás e a venda devolve 50%.
 - Equipamentos com teto de acúmulo (recarga 40%, roubo de vida 16%) e retorno menor acima do teto de dano e velocidade. Cada grau de habilidade exige um nível: 1, 4, 8 e 13.
 - Ondas com miudezas (Engrenitos e Diabretes) e, a cada duas ondas, uma bomba rolante. Abatida por um agente, ela explode no meio da própria tropa.
-- 54 pontos de coleta (veios, caixotes e Ídolos Solares), 12 barris de pólvora e 12 covis de escaravelhos, todos espelhados entre os dois lados.
-- Trem do Eclipse: captura, votação de rota, canhões, sabotagem e repetição periódica.
+- 226 pontos de coleta que voltam depois de quebrados (30 veios, 20 caixotes, 16 vagonetes, 24 cactos de ouro, 132 jarros e 4 Ídolos Solares), 24 trilhas com 120 lascas de Aetherium, 97 caixas comuns, 12 barris de pólvora e 12 covis de escaravelhos, tudo espelhado entre os dois lados.
+- Trem do Eclipse: captura, votação de rota, canhões, sabotagem e repetição periódica. Os trilhos são assentados no terreno e o trem segue essa linha. Um teste automático mede altura, giro e inclinação a cada quadro, nas três rotas e nos dois sentidos.
 - Colosso de Ferro e Serpente Solar, com fases, área de perigo e recompensa de equipe.
 - Tempestade de Areia, Eclipse, Desmoronamento, Febre do Ouro e Falha Industrial.
 - “Procurado”: prêmio por sequência ou vantagem grande, sem alterar atributos.
 - Dano balístico e de Aetherium, Armadura e Resistência por 100/(100 + R), tiro na cabeça de 1,5x a 1,75x.
 
-- Três builds prontas por agente (13 estilos ao todo), builds próprias, código para compartilhar e compra automática na base, no comerciante e à espera do renascimento. A regra fica em `src/data/builds.js`. As builds prontas são do próprio jogo: como ele é offline, não há um servidor com builds da comunidade, e a troca entre pessoas é feita pelo código.
+- Três builds prontas por agente (13 estilos ao todo), builds próprias, código para compartilhar e compra automática na base, no comerciante e à espera do renascimento. A sequência de compra aparece na seleção de agente, no cartão *Próxima compra* da tela de jogo, no placar e na loja, sempre com o efeito e o preço. A regra fica em `src/data/builds.js`. As builds prontas são do próprio jogo: como ele é offline, não há um servidor com builds da comunidade, e a troca entre pessoas é feita pelo código.
 
 **Agentes**
 - 16 agentes originais e Kdoze, cada um com arma, passiva, três habilidades e suprema.
@@ -30,6 +30,7 @@ Estado do jogo por área. **Pronto** significa implementado e exercitado em test
 - Árvore de comportamento, utilidade, máquina de estados, memória, visão e audição, mapas de influência, risco e planejamento em equipe.
 - Oito personalidades com variação individual, quatro dificuldades e a adaptativa, que só muda entre partidas.
 - Mira com tempo de reação, erro, recuo e correção; os bots só reagem ao que viram, ouviram ou receberam de um aliado.
+- Coleta no caminho: sem inimigo por perto, quebram o que está ao alcance sem largar a rota.
 - Conversa em português, resposta a ordens e recusa com justificativa.
 - Dois por rota no começo, com um da dupla saindo para coletar quando a onda está resolvida; reforço à rota que aperta, com volta ao posto depois; caçada em trio ao inimigo “Procurado”.
 - Emparelhamento: nas partidas com humano, o time rival entra um pouco acima do seu na escala de habilidade. Vida e dano continuam iguais para todos.
@@ -55,8 +56,8 @@ Estado do jogo por área. **Pronto** significa implementado e exercitado em test
 ## Parcial
 
 - **Desempenho.** O custo de processamento por quadro foi medido (cerca de 2,6 ms por quadro no ambiente de testes). O cenário novo elevou a cena de 0,8–1,4 para 0,6–1,7 milhão de triângulos por quadro, sombras incluídas, com até 300 chamadas de desenho. A meta de 60 quadros por segundo ainda não foi confirmada em uma placa de vídeo real, porque os testes rodaram em renderização por software. Há quatro níveis de qualidade e resolução dinâmica.
-- **Som.** Os 135 sons e os sete temas da trilha foram conferidos por medição (volume, pico, afinação, equilíbrio de graves e agudos, melodia à frente do acompanhamento), mas ainda não foram avaliados de ouvido.
-- **Equilíbrio.** Medido em partidas automáticas. Um substituto do jogador (bot com mira e reação de quem joga bem) venceu 5 de 8 partidas completas no Normal, com 2,9 de KDA e 15% de ouro acima da média, praticamente o mesmo da rodada anterior (5 de 9, KDA 2,3 e 13%). Duração média de 37 minutos e nenhum bot preso. São amostras pequenas: o percentual de cada agente e a sensação de dificuldade nas mãos de uma pessoa ainda precisam de partidas reais. A adaptativa continua ajustando o nível entre partidas.
+- **Som.** Os 137 sons e os sete temas da trilha foram conferidos por medição (volume, pico, afinação, equilíbrio de graves e agudos, melodia à frente do acompanhamento), mas ainda não foram avaliados de ouvido.
+- **Equilíbrio.** Medido em partidas automáticas. Um substituto do jogador (bot com mira e reação de quem joga bem) venceu 6 de 8 partidas completas no Normal, com 2,9 de KDA e 14% de ouro acima da média, praticamente o mesmo da rodada anterior (5 de 8, KDA 2,9 e 15%). Com a coleta nova, os 12 agentes juntos quebram cerca de 480 pontos por partida (antes eram 13), de modo que ela não favorece só o jogador. Duração média de 37 minutos e nenhum bot preso. São amostras pequenas: o percentual de cada agente e a sensação de dificuldade nas mãos de uma pessoa ainda precisam de partidas reais. A adaptativa continua ajustando o nível entre partidas.
 - **Elevadores.** Os bots não os usam; preferem escadas e propulsores.
 - **Vozes.** São murmúrios sintetizados com legenda, sem dublagem.
 

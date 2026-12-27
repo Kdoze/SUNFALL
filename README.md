@@ -43,7 +43,22 @@ Em *Configurações → Vídeo*, a opção *Tela cheia ao iniciar a partida* vem
 
 Cada rota tem três estruturas: Sentinela, Guardião Mecânico e Bastião. Derrube as três de uma rota para expor os dois geradores; sem geradores, o Coração Solar fica vulnerável. Estruturas longe das suas tropas resistem quase totalmente ao dano.
 
-Dinheiro (Aetherium) vem de tropas, criaturas, baús, eliminações, objetivos e pontos de coleta: veios, caixotes de suprimentos e Ídolos Solares espalhados pelo mapa, que voltam depois de quebrados. Quem abate leva a maior parte, e o resto do time divide um butim. O Trem do Eclipse chega aos 8 minutos: a equipe que o capturar escolhe a rota por onde ele avança com seus canhões. O Colosso de Ferro e a Serpente Solar dão bônus a quem os derrota.
+Dinheiro (Aetherium) vem de tropas, criaturas, baús, eliminações, objetivos e coleta pelo mapa. Quem abate leva a maior parte, e o resto do time divide um butim. O Trem do Eclipse chega aos 8 minutos: a equipe que o capturar escolhe a rota por onde ele avança com seus canhões. O Colosso de Ferro e a Serpente Solar dão bônus a quem os derrota.
+
+### O que dá para coletar
+
+Quase tudo volta depois de um tempo e vale mais conforme a partida avança. O minimapa marca os pontos de coleta, e o mapa ampliado traz a legenda completa.
+
+| Item | Rende no início | Volta em | Observação |
+|---|---|---|---|
+| Ídolo Solar | 140 | 170 s | Abençoa quem estiver por perto |
+| Vagonete de minério | 78 | 125 s | O mais resistente entre os comuns |
+| Veio de Aetherium | 58 | 95 s | Bom ponto entre esforço e ganho |
+| Cacto de ouro | 30 | 80 s | Cura um pouco e devolve fôlego |
+| Caixote de suprimentos | 26 | 75 s | Recupera vida e munição |
+| Jarro antigo | 11 | 60 s | Sempre em trios, quebra fácil |
+| Lascas de Aetherium | 6 cada | 75 s | É só passar por cima; completar a trilha de cinco rende mais 18 |
+| Caixa comum | 8 | não volta | Espalhada por ruas e pátios |
 
 ## Skins
 
@@ -56,7 +71,9 @@ Os 17 agentes têm a versão *Clássica* e a variação de cores *Poente*. A Kdo
 Cada agente tem três builds prontas, com ordem de compra dividida em começo, meio e final. Escolha uma na seleção de agente, em *Equipamentos* ou na própria loja. Com a *Compra automática* ligada (é o padrão), o jogo compra o próximo item sempre que você está na base, perto de um comerciante fora de combate ou esperando para renascer. Se o item da vez ainda não cabe no bolso, ele adianta o componente ou guarda o Aetherium.
 
 - Prefere comprar tudo na mão? Escolha *Nenhuma* na seleção de agente. A escolha vale para as próximas partidas, até você escolher uma build ou religar a compra automática na loja.
-- Com a compra automática ligada, o item seguinte e quanto falta para ele aparecem no canto da tela, abaixo do Aetherium.
+- Na seleção de agente, a aba *Build* lista todos os itens na ordem de compra, com o efeito e o preço de cada um. Passe o mouse sobre uma build para comparar.
+- Durante a partida, o cartão *Próxima compra*, no canto direito, mostra nome, efeito, preço e quanto falta. Quando o Aetherium já basta, ele lista o que será comprado na próxima passagem pela base ou pelo comerciante. Cada compra aparece na tela com o efeito do item.
+- O placar e a aba *Build* da loja mostram a sequência inteira, com o que você já tem e o que vem a seguir.
 - Na loja, *Comprar antes dos outros* põe um item na frente da fila sem mexer na build.
 - Mudar uma build pronta cria uma cópia sua. São até quatro por agente.
 - *Copiar código* gera um texto curto para mandar a build a outra pessoa; quem recebe cola em *Equipamentos*.
