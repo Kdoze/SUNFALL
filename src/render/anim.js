@@ -91,6 +91,7 @@ export class Rig {
     const wq = wp.quaternion, hq = q2; const hand = (bone, wpos, wquat, grip, pole, lateral) => { v4.set(grip[0], grip[1], grip[2]).applyQuaternion(wquat).add(wpos); hq.multiplyQuaternions(wquat, HANDR); if (lateral) { eu.set(0, 0, lateral); q1.setFromEuler(eu); hq.multiply(q1); } ay.set(0, .075, 0).applyQuaternion(hq); this._t.copy(v4).add(ay); this.ik(bone, this._t, pole, L1, L2, 1, hq); }; this._t ||= new V3(); this._p ||= new V3(); const pole = this._p;
     const free = (sd, amt) => { const k = S(ph * PI * 2 + (sd > 0 ? PI : 0)) * mv, u = sd > 0 ? 6 : 9; this.e(u, k * (.5 + fast * .35) * -this.st.arm + .12 + fast * (this.st.lean - 1) * .4 - this.air * .4 + dash * .5, 0, sd * (.13 + this.air * .55 + this.crouch * .1 + run * .06)); this.fk(u); this.e(u + 1, .35 + run * 1.0 + this.air * .3 - Math.max(0, k) * -.2, 0, 0).fk(u + 1); this.e(u + 2, .1, 0, 0).fk(u + 2); };
     const up = (sd, x, y, z, k = 1) => { this._t.set(x, y, z); pole.set(sd * .8, -.4, .5); eu.set(PI - .3, 0, 0); q2.setFromEuler(eu); this.ik(sd > 0 ? 6 : 9, this._t, pole, L1, L2, 1, q2); };
+    let leftFree = false;
     if (s.ledge) { up(1, .22, 1.93, -.32); up(-1, -.22, 1.93, -.32); } else if (s.mantle >= 0) { const k = s.mantle; up(1, .24, lerp(1.9, .85, k), -.3); up(-1, -.24, lerp(1.9, .85, k), -.3); } else if (ride.on) {
       const k = ride.k, R = this.rs, g = ease(clamp01(k * 1.25)); /* alcança a barra com os braços já esticados */
       if (k < 1) { for (const q of [1, -1]) { this._t.set(q * lerp(.3, .15, g), lerp(1.1, BAR, g), lerp(-.3, -.02, g)); pole.set(q * .8, -.3, .5); eu.set(lerp(1.6, PI - .15, g), 0, 0); q2.setFromEuler(eu); this.ik(q > 0 ? 6 : 9, this._t, pole, L1, L2, 1, q2); } }
@@ -112,12 +113,20 @@ export class Rig {
       else if (H.twin) { pole.set(-.5, -.9, .35); hand(9, wl.position, wl.quaternion, [0, -.02, .015], pole); } else if (H.gl && !onBack && !(H.heavy && a0 > .55 && sw < 0 && !LH && !G)) { const g2 = LH || H.gl; pole.set(-.65, -.75, .15); if (LH && LH[3]) { v4.set(LH[0], LH[1], LH[2]).applyQuaternion(this.Q[3]).add(this.P[3]); this._t.copy(v4); eu.set(1.2, 0, 0); q2.setFromEuler(eu); this.ik(9, this._t, pole, L1, L2, 1, q2); } else hand(9, wp.position, wq, g2, pole, H.heavy ? 0 : -.9); }
       else if (H.deck) { this._t.set(-.16, cpy - .2, -.3); pole.set(-.8, -.6, .3); eu.set(1.9, 0, 1.2); q2.setFromEuler(eu); this.ik(9, this._t, pole, L1, L2, 1, q2); wl.position.copy(this.P[11]); v4.set(.02, -.09, -.03).applyQuaternion(this.Q[11]); wl.position.add(v4); wl.quaternion.identity(); if (LH) { const k = LH[4] || 0; this._t.x += k * .2; } }
       else if (LH && !H.bare) { pole.set(-.65, -.75, .15); if (LH[3]) { this._t.set(LH[0], LH[1], LH[2]).applyQuaternion(this.Q[3]).add(this.P[3]); eu.set(1.2, 0, 0); q2.setFromEuler(eu); this.ik(9, this._t, pole, L1, L2, 1, q2); } else hand(9, wp.position, wq, LH, pole, -.6); }
-      else if (this.kind === 'pistol' && a1 + a2 > .5 && mv < .8) { pole.set(-.6, -.8, .3); hand(9, wp.position, wq, [-.035, -.05, .02], pole, -.7); } else free(-1);
+      else if (this.kind === 'pistol' && a1 + a2 > .5 && mv < .8) { pole.set(-.6, -.8, .3); hand(9, wp.position, wq, [-.035, -.05, .02], pole, -.7); } else { free(-1); leftFree = true; }
+    }
+    // Sem o coldre na Maré Lunar, a adaga acompanha a mão livre.
+    const lunar = this.id === 'luna' && this.m.geometry.userData.skinId === 'summer';
+    if (lunar) {
+      wl.scale.setScalar(leftFree ? 1 : .001);
+      wl.position.set(.022, -.078, 0).applyQuaternion(this.Q[11]).add(this.P[11]);
+      eu.set(-.8, .15, 0);
+      wl.quaternion.multiplyQuaternions(this.Q[11], q1.setFromEuler(eu));
     }
     // Óculos: no rosto; durante a suprema ficam na mão e depois presos ao cinto
     if (this.id === 'kdoze') { const gl = b[27], off2 = G === 'glasses' && gk > .26, away = s.float || this.float > .4; if (off2) { gl.position.copy(this.P[11]); v4.set(0, -.06, -.05).applyQuaternion(this.Q[11]); gl.position.add(v4); gl.quaternion.copy(this.Q[11]); } else if (away) { v4.set(-.12, .03, -.15).applyQuaternion(this.Q[1]); gl.position.copy(this.P[1]).add(v4); eu.set(1.2, 0, 0); q1.setFromEuler(eu); gl.quaternion.multiplyQuaternions(this.Q[1], q1); } else { const k = this.hk; v4.set(0, .086 * k, -.109 * k).applyQuaternion(this.Q[5]); gl.position.copy(this.P[5]).add(v4); gl.quaternion.copy(this.Q[5]); } }
     /* Armas e óculos são filhos da raiz: com ela girando (pêndulo ou cambalhota), voltam ao espaço local */
-    if (ride.on || ride.flip) { q1.copy(b[0].quaternion).invert(); for (const o of [wp, wl]) { if (o === wl && !H.twin && this.id !== 'kdoze' && !H.deck) continue; if (o === wp && ride.flip && !onBack && !H.twin) continue; o.position.sub(b[0].position).applyQuaternion(q1); o.quaternion.premultiply(q1); } }
+    if (ride.on || ride.flip) { q1.copy(b[0].quaternion).invert(); for (const o of [wp, wl]) { if (o === wl && !H.twin && this.id !== 'kdoze' && !H.deck && !lunar) continue; if (o === wp && ride.flip && !onBack && !H.twin) continue; o.position.sub(b[0].position).applyQuaternion(q1); o.quaternion.premultiply(q1); } }
     // Pernas
     const cl = C(this.low), sl = S(this.low), PL = this._pl ||= new V3(); const legs = (sd, off) => {
       const u = sd > 0 ? 12 : 15, p = (ph + off) % 1; let z, y = 0, x = sd * (.105 + this.crouch * .05 + (1 - mv) * .03), fx = 0; const st = p < duty; if (st) { z = SL * (.5 - p / duty); fx = p / duty < .2 ? .25 * (1 - p / duty / .2) * run : p / duty > .7 ? -.5 * (p / duty - .7) / .3 : 0; } else { const k = (p - duty) / (1 - duty); z = SL * (-.5 + ease(k)); y = S(PI * k) * (.1 + run * .2 + fast * .1); fx = lerp(-.9, .3, k) * (.4 + run * .6); }

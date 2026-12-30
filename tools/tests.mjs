@@ -1,4 +1,5 @@
 // Testes automáticos de regras e modelos (sem WebGL). Uso: node tools/tests.mjs [filtro]
+import { deepStrictEqual } from 'node:assert';
 import { buildMap } from '../src/world/map.js';
 import { NavMesh } from '../src/world/nav.js';
 import { Sim } from '../src/sim/match.js';
@@ -8,6 +9,8 @@ import { DIFFS, rivalLevel } from '../src/data/ai.js';
 import { LANES } from '../src/world/terrain.js';
 import { AGENTS, AGENT } from '../src/data/agents.js';
 import { skinsFor, equippedSkin, equipSkin } from '../src/data/skins.js';
+import { View } from '../src/render/view.js';
+import { T as Three } from '../src/render/gfx.js';
 import { charGeo, B, L, PARENT, REST } from '../src/render/characters.js';
 import { ITEMS } from '../src/data/items.js';
 import { presets, outcome, nextBuy, encode, decode, phases, plan, copyBuild, choose, current, mine, has } from '../src/data/builds.js';
@@ -100,11 +103,12 @@ test('Compra automática segue a ordem, guarda ouro e adianta componentes', () =
 test('Compra na simulação só na base, no comerciante ou à espera de renascer', () => { const s = arena([{ id: 'silas' }, { id: 'rose', x: 60 }]), [a] = s.agents; a.gold = 5000; ok(s.buy(a, 'polvora'), 'longe da loja'); const m = map.merchants[0]; a.x = m.x + 1; a.z = m.z + 1; a.lastAgentHit = s.time; ok(s.buy(a, 'polvora'), 'em combate'); a.lastAgentHit = -99; ok(!s.buy(a, 'polvora') && a.items.includes('polvora'), 'no comerciante'); const b = map.spawns[a.team]; a.x = b.x; a.z = b.z; ok(!s.buy(a, 'botas'), 'na base'); });
 test('Builds próprias: cópia, escolha, código e ordem antiga', () => { const P = { loadout: { silas: ['polvora', 'nada', 'botas'] }, builds: {} }; ok(current(P, 'silas').items.join() === 'polvora,botas', 'ordem antiga aproveitada'); ok(!P.loadout.silas, 'migrada uma vez'); const c = copyBuild(P, 'rose', presets('rose')[1]); ok(current(P, 'rose').id === c.id && !c.preset, 'cópia em uso'); c.name = 'É a melhor. 100% <b>'; const d = decode(encode('rose', c)); ok(d.agent === 'rose' && d.items.join() === c.items.join() && !/[<>]/.test(d.name), 'código'); for (const x of ['', 'SF1.rose.a.zz', 'SF1.ninguem.a.00', 'SF2.rose.a.00', '%%', 'SF1.rose.%.00']) ok(decode(x) === null, `aceitou ${x}`); choose(P, 'rose', 'clinico'); ok(current(P, 'rose').preset, 'volta à pronta'); for (let i = 0; i < 6; i++) copyBuild(P, 'rose', presets('rose')[0]); ok(mine(P, 'rose').own.length === 4, 'limite de quatro'); });
 // ---------- Skins ----------
-test('Skins disponíveis por agente, com verão exclusivo da Kdoze', () => {
+const summerNames = { kdoze: 'Maré Solar', luna: 'Maré Lunar' };
+test('Skins disponíveis por agente, com Maré Solar para Kdoze e Maré Lunar para Luna', () => {
   for (const { id } of AGENTS) {
     const skins = skinsFor(id), ids = new Set(skins.map(s => s.id));
     ok(ids.size === skins.length && ids.has('classic') && ids.has('sunset'), id + ': catálogo incompleto ou duplicado');
-    ok(ids.has('summer') === (id === 'kdoze'), id + ': verão');
+    ok(skins.find(s => s.id === 'summer')?.name === summerNames[id], id + ': skin de verão');
     for (const s of skins) ok(s.name && s.colors.length && s.colors.every(c => /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c)), id + ': prévia de ' + s.id);
   }
 });
@@ -112,8 +116,11 @@ test('Skins em perfis antigos, escolhas independentes e retorno ao visual cláss
   const p = {};
   ok(equippedSkin(p, 'kdoze').id === 'classic', 'perfil sem skins');
   equipSkin(p, 'kdoze', 'summer');
+  ok(equippedSkin(p, 'luna').id === 'classic', 'a escolha de Kdoze afetou Luna');
+  equipSkin(p, 'luna', 'summer');
   equipSkin(p, 'silas', 'sunset');
   const salvo = JSON.parse(JSON.stringify(p));
+  for (const [id, name] of Object.entries(summerNames)) ok(equippedSkin(salvo, id).name === name, id + ': verão após recarregar');
   equipSkin(salvo, 'silas', 'summer');
   equipSkin(salvo, 'kdoze', 'inexistente');
   ok(equippedSkin(salvo, 'silas').id === 'sunset' && equippedSkin(salvo, 'kdoze').id === 'summer', 'troca inválida apagou uma escolha');
@@ -121,13 +128,21 @@ test('Skins em perfis antigos, escolhas independentes e retorno ao visual cláss
   ok(equippedSkin(salvo, 'silas').id === 'classic', 'skin salva desconhecida');
   equipSkin(salvo, 'kdoze', 'classic');
   ok(equippedSkin(salvo, 'kdoze').id === 'classic', 'voltar ao clássico');
+  ok(equippedSkin(salvo, 'luna').id === 'summer', 'a troca de Kdoze apagou a escolha de Luna');
 });
 test('Skins preservam o modelo clássico, os pesos dos ossos e o cache por nível de detalhe', () => {
-  for (const id of ['kdoze', 'silas']) for (const key of [id, id + '~']) {
+  for (const id of [...Object.keys(summerNames), 'silas']) for (const key of [id, id + '~']) {
     const look = AGENT[id].look, base = charGeo(key, look), colors = base.attributes.color.array.slice(), seen = new Set();
     for (const { id: skin } of skinsFor(id)) {
       const tag = key + '/' + skin, g = charGeo(key, look, undefined, skin);
       const { position, color, skinIndex, skinWeight } = g.attributes;
+      ok(g.userData.skinId === skin, tag + ': skin incorreta');
+      deepStrictEqual(g.userData.D, base.userData.D, tag + ': proporções alteradas');
+      if (id === 'luna' && skin === 'summer') {
+        for (const bone of [B.wpR, B.wpL]) {
+          ok(skinIndex.array.some((b, i) => b === bone && skinWeight.array[i] > 0), tag + ': falta arma no osso ' + bone);
+        }
+      }
       ok(!seen.has(g) && g === charGeo(key, look, undefined, skin), tag + ': cache');
       seen.add(g);
       if (key !== id) ok(position.count < charGeo(id, look, undefined, skin).attributes.position.count, tag + ': versão leve');
@@ -144,9 +159,9 @@ test('Skins preservam o modelo clássico, os pesos dos ossos e o cache por níve
     ok(charGeo(key, look) === base && base.attributes.color.array.every((v, i) => v === colors[i]), key + ': clássico alterado');
   }
 });
-test('Skins: Kdoze fica descalça na Maré Solar de perto e de longe', () => {
-  for (const key of ['kdoze', 'kdoze~']) {
-    const { position, aux, skinIndex, skinWeight } = charGeo(key, AGENT.kdoze.look, undefined, 'summer').attributes;
+test('Skins: Kdoze e Luna ficam descalças no verão de perto e de longe', () => {
+  for (const id of Object.keys(summerNames)) for (const key of [id, id + '~']) {
+    const { position, aux, skinIndex, skinWeight } = charGeo(key, AGENT[id].look, undefined, 'summer').attributes;
     const feet = new Set();
     for (let i = 0; i < position.count; i++) {
       const y = position.getY(i);
@@ -160,6 +175,18 @@ test('Skins: Kdoze fica descalça na Maré Solar de perto e de longe', () => {
     }
     ok(feet.size === 2, key + ': faltam pés junto ao chão');
   }
+});
+test('Skins: Reflexo da Luna usa a skin equipada na partida', () => {
+  const sim = arena([{ id: 'luna', rank: 1 }]), [luna] = sim.agents;
+  const view = new View(new Three.Scene(), map, {}, { burst() {}, clear() {} });
+  view.attach(sim, luna, luna.team, { skins: { luna: 'summer' } });
+  ok(sim.cast(luna, 2), 'não lançou Reflexo');
+  const copy = sim.units.find(u => u.sub === 'decoy' && u.owner === luna);
+  ok(copy, 'não criou cópia');
+  view.summon(copy, DT, 1);
+  const { ch, rig } = view.sm.get(copy);
+  ok(ch.geometry.userData.skinId === 'summer' && rig.id === 'luna', 'visual ou animação incorretos na cópia');
+  view.clear();
 });
 // ---------- Trilha ----------
 const fakeAudio = () => { const log = [], par = v => ({ value: v, setValueAtTime() {}, setTargetAtTime() {} }), node = x => ({ connect() {}, disconnect() {}, ...x }); const c = { currentTime: 0, state: 'running', startRendering: true, createGain: () => node({ gain: par(1) }), createBiquadFilter: () => node({ frequency: par(1), Q: par(1) }), createDelay: () => node({ delayTime: par(0) }), createStereoPanner: () => node({ pan: par(0) }), createBufferSource: () => { const s = node({ playbackRate: par(1), start(t) { ok(!s.on && Number.isFinite(t), 'início'); s.on = 1; log.push([t, s.buffer.k, s.playbackRate.value]); }, stop(t) { ok(s.on && Number.isFinite(t), 'fim'); } }); return s; } }; const buf = new Map(); for (const k in INS) INS[k].forEach((z, i) => buf.set('#' + k + i, { duration: 1, k })); for (const k in DRUM) buf.set('#d' + k, { duration: 1, k: 'd' + k }); return { c, log, M: new Music(c, node({}), { buf, rev: node({}) }) }; };

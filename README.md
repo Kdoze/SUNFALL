@@ -64,7 +64,7 @@ Quase tudo volta depois de um tempo e vale mais conforme a partida avança. O mi
 
 Abra *Agentes*, escolha um personagem e clique em uma skin abaixo da grade de retratos. O modelo 3D e o retrato mudam na hora. Também dá para trocar de skin antes de uma partida ou de entrar no campo de treinamento.
 
-Os 17 agentes têm a versão *Clássica* e a variação de cores *Poente*. A Kdoze também tem o figurino de verão *Maré Solar*. A escolha fica salva por agente neste navegador e vale inclusive para os bots. As skins não alteram atributos nem habilidades.
+Os 17 agentes têm a versão *Clássica* e a variação de cores *Poente*. A Kdoze e a Luna também têm skins de verão, *Maré Solar* e *Maré Lunar*, respectivamente. A escolha fica salva por agente neste navegador e vale inclusive para os bots. As skins não alteram atributos nem habilidades.
 
 ## Builds e compra automática
 

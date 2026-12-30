@@ -1,7 +1,7 @@
 // Modelos dos 17 agentes, tropas e civis: proporções, roupa, rosto, penteado, acessórios e arma com pele única.
 import { T, L } from './gfx.js';
 import { skinFor, summerPalette } from '../data/skins.js';
-import { summerOutfit } from './summer.js';
+import { summerOutfit, lunarOutfit } from './summer.js';
 import { CB, rgb, B, PARENT, REST, restOf, mixW, spineW, ring, clamp01, lerp, sst, gs, curve, PI, C, S } from './figure.js';
 export { B, PARENT, REST };
 
@@ -199,9 +199,20 @@ function classicOutfit(b, k) {
     { const P = e => (u, v) => { const t = lerp(2.55, PI * 1.5 - .54, u), hem = lerp(.45, .84, u ** .8) + .016 * Math.abs(((u * 7) % 1) - .5), y = lerp(1.02, hem, v), p = b.tp(t, Math.max(.9, y), .02 + e), f = 1 + .42 * v * (1.1 - v * .3) + .05 * S(u * 44) * v, lw = sst(.1, .55, v); return [p[0] * f - .012 * v, y, p[2] * f, .8 + .28 * Math.abs(S(u * 22)), [B.hips, 1 - lw * .75, B.thL, lw * .75]]; }; b.set('cloth', 0x5a2596); b.surf(b.lo ? 8 : 22, b.lo ? 4 : 7, P(.004), { flip: true, ds: true }); if (!b.lo) { b.set('metal', k.metal); b.surf(44, 1, (u, v) => { const q = P(.006)(u, .965 + v * .035); return [q[0], q[1], q[2], 1, q[4]]; }, { ds: true }); } }
 }
 
+function lunaOutfit(b, k) {
+  const D = b.D;
+  b.leg(1, 'leather', 0x241e3a).leg(-1, 'leather', 0x241e3a); for (const s of [1, -1]) { b.boot(s, 0x2f2648, { h: .56, heel: .045, cuff: k.cloth2, fl: .06 }).legBand(s, .72, .024, 'leather', k.cloth2, .005).legBand(s, .3, .014, 'metal', k.metal, .009); b.weight(s > 0 ? B.thR : B.thL, 1); const p = b.lp(s, 0, .72, .014); b.at(p[0], .72, p[2], .1, 0, 0, () => { b.set('leather', 0x15101f); b.box(0, -.045, 0, .007, .05, .014, { b: .004 }); b.set('metal', k.metal); b.box(0, .035, 0, .006, .034, .01, { b: .004 }); b.box(0, .004, 0, .009, .006, .02, { b: .003 }); }); }
+  // Corpete ajustado com costuras em V e luvas longas
+  b.torso('leather', 0x352a52, { y0: .98, e: .003, y1: 1.5 }).torso('leather', k.cloth2, { e: .009, y0: 1.03, y1: 1.3, g: y => [-PI / 2 - .5 - .35 * sst(1.05, 1.3, y), PI * 1.5 + .5 + .35 * sst(1.05, 1.3, y) - PI * 2 + 0] }); for (const s of [1, -1]) b.line([[-PI / 2 + s * .1, 1.03], [-PI / 2 + s * .42, 1.17], [-PI / 2 + s * .8, 1.3], [-PI / 2 + s * 1.15, 1.4]], .009, 'metal', k.metal, { e: .012 }).line([[-PI / 2 + s * .02, 1.47], [-PI / 2 + s * .35, 1.38], [-PI / 2 + s * .95, 1.31]], .008, 'leather', k.cloth2, { e: .007 }); for (let i = 0; i < 4; i++) b.line([[-PI / 2 - .16 - i * .02, 1.07 + i * .05], [-PI / 2 + .16 + i * .02, 1.07 + i * .05]], .006, 'metal', k.metal, { e: .012 });
+  for (const s of [1, -1]) b.arm(s, 'cloth', 0x2b2344, { e: .003, y0: 1.2 }).arm(s, 'leather', 0x3a2f5a, { e: .006, y1: 1.27, y0: .9 }).armBand(s, 1.265, .022, 'leather', k.cloth2, .007).hand(s, 0x2a2240, { lay: 'leather', cuff: k.cloth2, cl: .03 });
+  b.belt(0x15101f, k.metal, { pouch: [[-.55, .02], [-2.6, .02]], e: .012, h: .017 }); b.skirt('cloth', k.cloth, { y0: .46, gap: 1.05, flare: .11, wave: .06, trim: k.cloth2, tw: .025 }).cape('cloth', k.cloth, { y0: .2, y1: 1.44, w0: .14, w1: .34, tatter: .06, wrap: .13, z0: .118, z1: .1, lining: k.cloth2 });
+  b.weight(B.chest, 1).set('cloth', k.cloth); b.surf(26, 5, (u, v) => { const t = lerp(-PI / 2 + .42, PI * 1.5 - .42, u), q = b.tp(t, lerp(1.37, 1.5, v), lerp(.044, .02, v)); return [q[0] * lerp(1.2, 1, v), q[1], q[2], .85 + .2 * v]; }, { ds: true, flip: true }); for (const s of [-1, 1]) { const p = b.tp(-PI / 2 + s * .46, 1.45, .034); b.weight(B.chest, 1).set('metal', k.metal); b.at(...p, 0, 0, 0, () => b.at(0, 0, 0, -PI / 2, 0, 0, () => b.loft([[-.004, .015], [.003, .013], [.006, .004]], 8))); }
+  b.weight(B.chest, .6, B.neck, .4).set('cloth', 0x3a3058); b.surf(18, 4, (u, v) => { const t = u * PI * 2, r = D.neck * (1.35 - .18 * v) + .003 * S(v * 9); return [C(t) * r, 1.487 + v * .062, S(t) * r * 1.04 + .009, .8 + .25 * v]; }, { closed: true, flip: true, ds: true }); // gola que antes cobria a boca, agora baixada
+}
+
 const K = {
   kdoze(b, k, skin) {
-    b.body({ fem: 1, sh: .186, sx: .19, ch: .123, bust: .096, bustScale: 1.42, bustDrape: 0, wa: .095, hp: .162, hd: .114, neck: .0405 });
+    b.body({ fem: 1, sh: .186, sx: .19, ch: .123, bust: .09, bustScale: 1.38, bustDrape: 0, wa: .095, hp: .162, hd: .114, neck: .0405 });
     const beach = skin === 'summer', Li = 0xbc78ff;
     if (beach) summerOutfit(b, k);
     else classicOutfit(b, k);
@@ -251,21 +262,27 @@ const K = {
     b.weight(B.ac1, 1); b.H(() => { b.set('wood', 0xd8b060); b.at(-.01, .23, .098, 0, .3, 1.15, () => { b.loft([[-.095, .0045], [.075, .0045]], 6); b.set('plain', 0x2a2018); b.loft([[.075, .0045], [.09, .0005]], 6); }); });
     b.goggles(G1, 0x8ae0e0, .19, -.098, .5, { r: .1, rz: .117, bk: -.03 });
   },
-  luna(b, k) {
-    b.body({ fem: 1, bust: .028, wa: .099, hp: .148, arm: .95, leg: .98 }); const D = b.D, X = D.sx, N0 = 0x1c1830;
-    b.leg(1, 'leather', 0x241e3a).leg(-1, 'leather', 0x241e3a); for (const s of [1, -1]) { b.boot(s, 0x2f2648, { h: .56, heel: .045, cuff: k.cloth2, fl: .06 }).legBand(s, .72, .024, 'leather', k.cloth2, .005).legBand(s, .3, .014, 'metal', k.metal, .009); b.weight(s > 0 ? B.thR : B.thL, 1); const p = b.lp(s, 0, .72, .014); b.at(p[0], .72, p[2], .1, 0, 0, () => { b.set('leather', 0x15101f); b.box(0, -.045, 0, .007, .05, .014, { b: .004 }); b.set('metal', k.metal); b.box(0, .035, 0, .006, .034, .01, { b: .004 }); b.box(0, .004, 0, .009, .006, .02, { b: .003 }); }); }
-    // Corpete ajustado com costuras em V e luvas longas
-    b.torso('leather', 0x352a52, { y0: .98, e: .003, y1: 1.5 }).torso('leather', k.cloth2, { e: .009, y0: 1.03, y1: 1.3, g: y => [-PI / 2 - .5 - .35 * sst(1.05, 1.3, y), PI * 1.5 + .5 + .35 * sst(1.05, 1.3, y) - PI * 2 + 0] }); for (const s of [1, -1]) b.line([[-PI / 2 + s * .1, 1.03], [-PI / 2 + s * .42, 1.17], [-PI / 2 + s * .8, 1.3], [-PI / 2 + s * 1.15, 1.4]], .009, 'metal', k.metal, { e: .012 }).line([[-PI / 2 + s * .02, 1.47], [-PI / 2 + s * .35, 1.38], [-PI / 2 + s * .95, 1.31]], .008, 'leather', k.cloth2, { e: .007 }); for (let i = 0; i < 4; i++) b.line([[-PI / 2 - .16 - i * .02, 1.07 + i * .05], [-PI / 2 + .16 + i * .02, 1.07 + i * .05]], .006, 'metal', k.metal, { e: .012 });
-    for (const s of [1, -1]) b.arm(s, 'cloth', 0x2b2344, { e: .003, y0: 1.2 }).arm(s, 'leather', 0x3a2f5a, { e: .006, y1: 1.27, y0: .9 }).armBand(s, 1.265, .022, 'leather', k.cloth2, .007).hand(s, 0x2a2240, { lay: 'leather', cuff: k.cloth2, cl: .03 });
-    b.belt(0x15101f, k.metal, { pouch: [[-.55, .02], [-2.6, .02]], e: .012, h: .017 }); b.skirt('cloth', k.cloth, { y0: .46, gap: 1.05, flare: .11, wave: .06, trim: k.cloth2, tw: .025 }).cape('cloth', k.cloth, { y0: .2, y1: 1.44, w0: .14, w1: .34, tatter: .06, wrap: .13, z0: .118, z1: .1, lining: k.cloth2 });
-    b.weight(B.chest, 1).set('cloth', k.cloth); b.surf(26, 5, (u, v) => { const t = lerp(-PI / 2 + .42, PI * 1.5 - .42, u), q = b.tp(t, lerp(1.37, 1.5, v), lerp(.044, .02, v)); return [q[0] * lerp(1.2, 1, v), q[1], q[2], .85 + .2 * v]; }, { ds: true, flip: true }); for (const s of [-1, 1]) { const p = b.tp(-PI / 2 + s * .46, 1.45, .034); b.weight(B.chest, 1).set('metal', k.metal); b.at(...p, 0, 0, 0, () => b.at(0, 0, 0, -PI / 2, 0, 0, () => b.loft([[-.004, .015], [.003, .013], [.006, .004]], 8))); }
-    b.weight(B.chest, .6, B.neck, .4).set('cloth', 0x3a3058); b.surf(18, 4, (u, v) => { const t = u * PI * 2, r = D.neck * (1.35 - .18 * v) + .003 * S(v * 9); return [C(t) * r, 1.487 + v * .062, S(t) * r * 1.04 + .009, .8 + .25 * v]; }, { closed: true, flip: true, ds: true }); // gola que antes cobria a boca, agora baixada
+  luna(b, k, skin) {
+    b.body({ fem: 1, sh: .168, ch: .112, bust: .065, bustScale: 1.23, bustDrape: 0,
+      wa: .096, hp: .166, hd: .122, arm: .97, leg: 1.055 });
+    const beach = skin === 'summer';
+    if (beach) lunarOutfit(b, k);
+    else lunaOutfit(b, k);
     b.face3({ skin: 0xecd4cc, eye: 0x8fd4ff, eg: .5, brow: 0xa9a8c4, arch: .0062, lipc: 0xb07a94, lip: 1, smile: .0008, shadow: 0x5a78b8, shadowK: .5, wing: .9, blush: .3, w: .94, jaw: .75, chin: .72, ang: 0, eh: .0132, tilt: .02, nose: .74, mw: .0184, cheek: .85 });
     b.scalp(k.hair, { front: .196, temple: .156, side: .07, nape: .0, th: .008 });
     b.locks({ col: k.hair, root: 0xb0a8c8, tip: 0xc3aef0, seed: 8, body: .035 }, h => {
       h.fan(6, { az: [.42, -.86], el: [1.12, 1.0], len: [.12, .2], flow: [-.95, -.45], w: .021, h: .5, stiff: .82, lift: .4, off: .008, taper: .8, tipAt: .8, jit: .06 }); h.fan(3, { az: [.5, 1.0], el: [1.08, .9], len: [.13, .17], flow: [.6, .2], w: .018, h: .5, stiff: .8, lift: .35, off: .008, taper: .8, tipAt: .8, jit: .05 });
       for (const s of [-1, 1]) h.fan(3, { az: [s * .84, s * 1.12], el: [.8, .55], len: s < 0 ? [.42, .38] : [.36, .33], w: .021, h: .5, stiff: .6, lift: .1, off: .004, tipAt: .7, wf: FW, n: 9, curl: .004, cf: 2, pull: [0, -1, -.22] });
+      if (beach) {
+        // A nuca normalmente fica sob o capuz. Aqui as mechas caem até os ombros.
+        const waves = { az: [1.2, 5.08], wf: LW, tipAt: .67, n: 10, curl: .006, cf: 1.5,
+          stiff: b.lo ? .48 : .72, lift: b.lo ? .06 : .25 };
+        h.fan(10, { ...waves, el: .35, len: .27, w: .032, off: .004 });
+        h.fan(12, { ...waves, el: .95, len: .34, w: .032, off: .012 });
+        h.fan(9, { ...waves, el: 1.28, len: .3, w: .028, off: .021 });
+      }
     });
+    if (beach) return;
     // Capuz aberto que emoldura o rosto
     b.weight(B.head, .85, B.chest, .15).set('cloth', k.cloth); b.H(() => { const pr = curve([[0, .092, .088, -.085, .044], [.14, .106, .106, -.02, .036], [.36, .11, .126, .07, .022], [.58, .107, .137, .15, .01], [.76, .092, .13, .212, .004], [.9, .058, .096, .256, .012], [1, .003, .006, .274, .045]]), f = (u, v, e = 0) => { const g = lerp(.84, .03, sst(.55, .93, v)), t = lerp(-PI / 2 + g, PI * 1.5 - g, u), q = pr(v), fr = clamp01(-S(t)); return [C(t) * (q[1] + e), q[3] - fr * .012 * v, S(t) * (q[2] + e) + q[4] - fr * .012, (.76 + .3 * v) * (1 + .05 * S(t * 7))]; }; b.surf(26, 17, (u, v) => f(u, v), { ds: true, flip: true, back: .42 }); b.set('cloth', k.cloth2); for (const s of [0, 1]) b.surf(1, 17, (u, v) => f(s ? 1 - .05 * (1 - u) : u * .05, v, .0035), { ds: true, flip: true }); });
   },
