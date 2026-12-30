@@ -25,65 +25,79 @@ function hibiscus(b, petals = lilac, center = silver) {
 const start = 1.07;
 const segments = b => b.lo ? 32 : 64;
 
-// O formato do recorte varia entre triângulo, frente única e top esportivo.
-// O contorno passa pelo alto de cada bojo e termina no cordão das costas.
-const triangle = curve([[0, 1.263], [.23, 1.31], [.59, 1.396], [.92, 1.318],
-  [1.28, 1.268], [1.62, 1.262], [PI, 1.263]]);
-const halter = curve([[0, 1.267], [.25, 1.347], [.47, 1.409], [.94, 1.322],
-  [1.48, 1.268], [2.1, 1.261], [PI, 1.264]]);
-const sport = curve([[0, 1.318], [.38, 1.36], [.72, 1.383], [1.32, 1.327],
-  [1.78, 1.294], [PI, 1.281]]);
+// Ângulo a partir da frente, borda inferior, borda superior. As duas bordas
+// desenham cada bojo e se aproximam para formar o cordão nas costas.
+// O topo de cada bojo coincide com um vértice nos dois níveis de detalhe.
+// Assim a alça sempre começa sobre o tecido.
+const trianglePeak = 3 * PI / 16, halterPeak = PI / 8, sportPeak = PI / 4;
+const triangle = curve([
+  [0, 1.271, 1.282], [.18, 1.269, 1.288], [.36, 1.265, 1.333],
+  [trianglePeak, 1.262, 1.378], [.82, 1.266, 1.314], [1.04, 1.269, 1.283],
+  [1.34, 1.27, 1.281], [1.72, 1.267, 1.278], [PI, 1.26, 1.271],
+]);
+const halter = curve([
+  [0, 1.269, 1.281], [.15, 1.267, 1.301], [.26, 1.264, 1.352],
+  [halterPeak, 1.261, 1.396], [.65, 1.262, 1.364], [.87, 1.266, 1.308],
+  [1.06, 1.269, 1.288],
+  [1.45, 1.27, 1.282], [1.88, 1.265, 1.277], [PI, 1.258, 1.27],
+]);
+const sport = curve([
+  [0, 1.242, 1.305], [.38, 1.244, 1.343], [sportPeak, 1.247, 1.373],
+  [1.32, 1.251, 1.32], [1.78, 1.248, 1.292], [PI, 1.238, 1.276],
+]);
 const tops = {
-  vera:   { shape: sport, peak: .72, cross: true },
-  luna:   { shape: triangle, peak: .59 },
-  rose:   { shape: halter, peak: .47 },
-  nyx:    { shape: triangle, peak: .59, cross: true },
-  aurora: { shape: halter, peak: .47 },
-  iris:   { shape: triangle, peak: .59 },
-  kdoze:  { shape: triangle, peak: .59, cross: true },
+  vera:   { shape: sport, peak: sportPeak, cross: true },
+  luna:   { shape: triangle, peak: trianglePeak },
+  rose:   { shape: halter, peak: halterPeak },
+  nyx:    { shape: triangle, peak: trianglePeak, cross: true },
+  aurora: { shape: halter, peak: halterPeak },
+  iris:   { shape: triangle, peak: trianglePeak },
+  kdoze:  { shape: triangle, peak: trianglePeak, cross: true },
 };
 function swimTop(b, skin, id) {
   const { fabric, trim, base } = summerSkins[id], { shape, peak, cross } = tops[id];
-  const sporty = shape === sport, low = sporty ? 1.224 : 1.244;
+  const sporty = shape === sport;
   // A pele termina exatamente onde começa o tecido, mesmo ao trocar de malha.
   const band = (lay, color, rows, border) => {
     b.set(lay, color);
     b.surf(segments(b), rows, (u, v) => {
-      const a = (2 * u - 1) * PI, top = shape(Math.abs(a))[1];
-      const [y, e] = border(top, v);
+      const a = (2 * u - 1) * PI, [, low, top] = shape(Math.abs(a));
+      const [y, e] = border(low, top, v);
       return [...b.tp(front + a, y, e), .94 + .06 * v, spineW(y)];
     }, { raw: true, closed: true, flip: true });
   };
-  band('skin', skin, 7, (_, v) => [lerp(start, low, v), 0]);
-  band('cloth', base, 1, (_, v) => [low + .005 * v, .005 * v]);
-  band('cloth', trim, 1, (_, v) => [low + .005 + .004 * v, .005]);
-  band('cloth', fabric, b.lo ? 5 : 10, (top, v) => [lerp(low + .009, top - .006, v), .005]);
-  band('cloth', base, 1, (top, v) => [top - .006 + .006 * v, .005]);
-  band('cloth', trim, 1, (top, v) => [top, .005 * (1 - v)]);
+  const hem = .0025, depth = .003;
+  band('skin', skin, 8, (low, _, v) => [lerp(start, low, v), 0]);
+  band('cloth', base, 1, (low, _, v) => [low + hem * v, depth * v]);
+  band('cloth', trim, 1, (low, _, v) => [low + hem * (1 + v), depth]);
+  band('cloth', fabric, b.lo ? 5 : 10, (low, top, v) => [lerp(low + 2 * hem, top - hem, v), depth]);
+  band('cloth', base, 1, (_, top, v) => [top - hem * (1 - v), depth]);
+  band('cloth', trim, 1, (_, top, v) => [top, depth * (1 - v)]);
   const neck = [1.415, 1.443, 1.468, 1.503, 1.535];
-  band('skin', skin, 10, (top, v) => {
+  band('skin', skin, 10, (_, top, v) => {
     const i = Math.round(v * 10);
     return [i < 6 ? lerp(top, neck[0], i / 6) : neck[i - 6], 0];
   });
 
   // Alças inteiras, cruzadas ou amarradas na nuca.
-  const width = sporty ? .023 : .01;
+  const width = sporty ? .015 : .0065;
+  const anchor = a => shape(PI - a)[1] + .005;
   for (const s of [-1, 1]) {
     const f = a => front + s * a, r = a => back - s * a;
-    const top = shape(peak)[1], neckTie = shape === halter;
+    const top = shape(peak)[2], neckTie = shape === halter;
     const path = neckTie
       ? [[f(peak), top - .005], [f(.39), 1.455], [f(.63), 1.494], [f(1.5), 1.52], [f(2.45), 1.526], [f(PI), 1.531]]
       : [[f(peak), top - .007], [f(.63), 1.435], [f(.88), 1.465], [f(1.58), 1.489]];
     const strap = (points, e) => {
       b.line(points, width, 'cloth', base, { e, n: 32 });
-      if (!b.lo) b.line(points, width * .39, 'cloth', trim, { e: e + .0035, n: 32 });
+      if (!b.lo) b.line(points, width * .36, 'cloth', trim, { e: e + .0025, n: 32 });
     };
-    strap(path, .006);
-    if (cross) strap([[r(-.85), low + .015], [r(-.42), 1.337], [r(.08), 1.407],
+    strap(path, .0045);
+    if (cross) strap([[r(-.85), anchor(.85)], [r(-.42), 1.337], [r(.08), 1.407],
       [r(.67), 1.465], [r(1.56), 1.489]], .007 + .002 * s);
-    else if (!neckTie) strap([[r(.82), low + .011], [r(.68), 1.361],
+    else if (!neckTie) strap([[r(.82), anchor(.82)], [r(.68), 1.361],
       [r(.66), 1.43], [r(.92), 1.466], [r(1.56), 1.489]], .006);
-    if (!b.lo) b.stud(f(peak), top - .003, .007, trim, { e: .009 });
+    if (!b.lo) b.stud(f(peak), top - .004, .0055, trim, { e: .006 });
   }
 }
 
@@ -116,38 +130,81 @@ function wrap(b) {
   });
 }
 
-// Seções do calcanhar até a base dos dedos, no eixo -Z.
-// Cada linha indica distância, meia largura, altura da planta e do peito do pé.
+// Do tornozelo aos dedos, as seções giram da horizontal para a vertical.
+// Cada anel guarda meia largura e os pares (altura, avanço em -Z) do dorso
+// e da planta. A parte de trás contorna o calcanhar antes de tocar o chão.
 const ankle = .128;
-const instep = curve([
-  [-.055, 0, .042, .042], [-.046, .022, .009, .074], [-.029, .031, .001, .088],
-  [0, .032, .001, .103], [.035, .031, .005, .085], [.072, .036, .003, .062],
-  [.104, .044, .001, .046], [.124, .042, .002, .036], [.139, .032, .006, .029],
-  [.15, 0, .016, .016],
+const footProfile = [
+  [.028, .109, .034, .103, -.04],
+  [.029, .091, .039, .08, -.041],
+  [.03, .078, .048, .061, -.048],
+  [.031, .068, .06, .04, -.054],
+  [.031, .061, .073, .02, -.051],
+  [.032, .055, .084, .006, -.04],
+  [.033, .05, .095, .001, -.021],
+  [.035, .046, .105, .002, .004],
+  [.037, .043, .114, .005, .033],
+  [.04, .039, .121, .004, .061],
+  [.043, .034, .127, .001, .088],
+  [.045, .029, .133, .001, .106],
+  [.045, .025, .138, .002, .119],
+  [.042, .02, .141, .004, .131],
+  [.031, .016, .143, .007, .14],
+  [0, .012, .144, .012, .144],
+];
+// Posição lateral, raio, base e ponta. O hálux fica na borda interna.
+const toes = [
+  [-.032, .013, .116, .18], [-.009, .0097, .119, .177], [.009, .0086, .116, .17],
+  [.025, .0076, .109, .161], [.0385, .0068, .102, .15],
+];
+const toeProfile = curve([
+  [0, 0, 1.17, 1.17], [.24, 1.12, 2.25, .32], [.44, 1, 2.07, .24],
+  [.59, .94, 1.84, .18], [.76, .96, 1.8, .08], [.9, .84, 1.66, .18],
+  [.97, .58, 1.48, .38], [1, 0, .98, .98],
 ]);
-function bareFoot(b, side, skin, count) {
-  const x = side * b.D.lx, foot = side > 0 ? B.ftR : B.ftL, shin = side > 0 ? B.shR : B.shL;
-  // A transição entre perna e pé acompanha a rotação do tornozelo.
+function bareFoot(b, side, skin, count, id) {
+  const foot = side > 0 ? B.ftR : B.ftL, shin = side > 0 ? B.shR : B.shL;
+  const rows = footProfile.length;
   b.set('skin', skin);
-  b.surf(count, 4, (u, v) => {
-    const y = lerp(.045, ankle, v), angle = 2 * PI * u - PI / 2;
-    const p = b.lp(side, angle, y, -.01 * (1 - v) ** 2);
-    return [...p, .78, mixW(foot, shin, sst(.065, ankle, y))];
-  }, { raw: true, closed: true, flip: side > 0 });
+  b.surf(count, b.lo ? rows / 2 : rows, (u, v) => {
+    const a = 2 * PI * u, across = S(a), up = C(a);
+    // Reutiliza o último anel da perna, inclusive os pesos da animação.
+    if (!v) return [...b.lp(side, a + front, ankle), .78, [shin, 1]];
+    const [width, yTop, zTop, yBase, zBase] = footProfile[Math.round(v * rows) - 1];
+    // A base dos dedos recua e desce em direção à borda externa do pé.
+    const slope = across * (width / .045) * sst(.075, .14, zTop);
+    const z = lerp(zBase, zTop, .5 + .5 * up) - .012 * slope;
+    const h = up < 0 ? up * (1.5 + .5 * up) : up;
+    const y = lerp(yBase, yTop - .006 * slope, .5 + .5 * h);
+    const arch = gs(z, .052, .042) * Math.max(0, -across) * sst(.085, .035, y);
+    const bone = .004 * gs(y, across > 0 ? .078 : .092, .018) * gs(up, -.12, .43);
+    const x = b.D.lx + across * (width + bone) + .005 * arch;
+    return [side * x, y + .012 * arch, -z, .78 + .17 * sst(0, .23, v) + .08 * up,
+      mixW(foot, shin, sst(.06, ankle, y))];
+  }, { raw: true, closed: true, flip: side < 0 });
+
   b.weight(foot, 1);
-  b.surf(b.lo ? 8 : 16, b.lo ? 10 : 20, (u, v) => {
-    const z = lerp(-.055, .15, v), [, width, sole, top] = instep(z);
-    const a = 2 * PI * u, up = S(a), inner = Math.max(0, -side * C(a));
-    const arch = .014 * inner * Math.exp(-(((z - .045) / .04) ** 2));
-    const h = up < 0 ? -Math.sqrt(-up) : up;
-    return [x + width * C(a), lerp(sole + arch, top, .5 + .5 * h), -z, .86 + .14 * up];
-  }, { raw: true, closed: true, flip: true });
-  // O hálux fica na borda interna de cada pé.
-  for (const [offset, radius, length] of [
-    [-.032, .012, .027], [-.011, .0095, .026], [.007, .009, .023],
-    [.023, .008, .02], [.037, .007, .016],
-  ]) {
-    b.blob(x + side * offset, radius + .003, -.113 - length, radius, radius, length, 1, 0, 1, { smooth: 1 });
+  for (const [offset, r, root, tip] of toes) {
+    const point = (a, t, lift = 0) => {
+      const [, w, top, sole] = toeProfile(t);
+      const x = b.D.lx + offset * lerp(.92, 1, t) + r * w * S(a);
+      const joint = (1 - sst(.35, .62, t)) * (.013 - r);
+      const y = lerp(r * sole, r * top + joint, .5 + .5 * C(a)) + lift;
+      return [side * x, y, -lerp(root, tip, t)];
+    };
+    b.set('skin', skin);
+    b.surf(b.lo ? 6 : 12, b.lo ? 5 : 10, (u, v) => {
+      const a = 2 * PI * u;
+      return [...point(a, 1 - (1 - v) ** 1.45), .86 + .1 * C(a) + .06 * v];
+    }, { raw: true, closed: true, flip: side < 0 });
+    // A unha segue a curvatura da ponta, com o esmalte da cor do biquíni.
+    if (b.lo) continue;
+    b.set('skin', summerSkins[id].fabric);
+    b.surf(6, 4, (u, v) => {
+      const d = 2 * u - 1, corner = .045 * d * d;
+      const t = lerp(.64 + corner, .88 - corner, v);
+      return [...point(d * .675, t, .0006), .9 + .22 * v];
+    }, { raw: true, flip: side < 0 });
   }
 }
 
@@ -217,7 +274,7 @@ function bikiniBottom(b, side, skin, id) {
     const w = y < .55 ? mixW(thigh + 1, thigh, (y - .45) / .1) : weight(x, y);
     return [x, y, z, .78 + .19 * v, w];
   }, { ...opts, closed: true });
-  bareFoot(b, side, skin, n);
+  bareFoot(b, side, skin, n, id);
 
   // Fundo entre as pernas. As duas metades se encontram no eixo central.
   b.set('cloth', base);
@@ -302,17 +359,17 @@ function beachDetails(b, id) {
       // Lua crescente bordada no lado direito do top.
       b.set('cloth', trim);
       b.surf(16, 1, (u, v) => {
-        const a = lerp(.16, PI - .16, u), y = 1.327 - S(a) * (.036 - .015 * v);
-        return [...b.tp(front + .58 + .17 * C(a), y, .009), 1, spineW(y)];
+        const a = lerp(.16, PI - .16, u), y = 1.332 - S(a) * (.034 - .014 * v);
+        return [...b.tp(front + .57 + .143 * C(a), y, .006), 1, spineW(y)];
       }, { ds: true });
       break;
     case 'vera':
       // Óculos de mergulho e faixas de cobre na roupa de natação.
       b.goggles(trim, 0x6ce8eb, .19, -.104, .44, { sc: base, r: .104, rz: .121 });
       for (const s of [-1, 1]) {
-        for (const h of [0, .024]) b.line([[front + s * .06, 1.256 + h],
-          [front + s * .65, 1.274 + h], [front + s * 1.49, 1.284 + h]],
-        .011, 'cloth', h ? trim : 0xfff1ce, { e: .009, n: 26 });
+        for (const h of [0, .019]) b.line([[front + s * .06, 1.26 + h],
+          [front + s * .65, 1.273 + h], [front + s * 1.49, 1.279 + h]],
+        .008, 'cloth', h ? trim : 0xfff1ce, { e: .006, n: 26 });
       }
       b.armBand(1, .942, .032, 'cloth', base, .006).armBand(1, .952, .012, 'metal', trim, .008);
       break;
@@ -329,8 +386,8 @@ function beachDetails(b, id) {
       flower(0xd05bcc, trim, 1.12);
       for (const s of [-1, 1]) {
         const f = a => front + s * a;
-        for (const d of [-1, 1]) b.line([[f(.54), 1.278, .2], [f(.54 + d * .13), 1.306, 1],
-          [f(.59), 1.347, .15]], .016, 'cloth', trim, { e: .009, n: 18 });
+        for (const d of [-1, 1]) b.line([[f(.55), 1.285, .2], [f(.55 + d * .112), 1.31, 1],
+          [f(.59), 1.342, .15]], .012, 'cloth', trim, { e: .006, n: 18 });
       }
       bow(b, 1, trim, base);
       break;
@@ -341,19 +398,19 @@ function beachDetails(b, id) {
         b.armBand(s, 1.308, .021, 'gold', trim, .005).armBand(s, 1.28, .008, 'gold', trim, .004);
         b.armBand(s, .949, .021, 'gold', trim, .006);
       }
-      b.stud(front, 1.266, .015, trim, { e: .012 });
+      b.stud(front, 1.275, .013, trim, { e: .009 });
       b.weight(B.chest, 1).set('gold', trim);
-      b.at(...b.tp(front, 1.266, .012), 0, 0, 0, () => ring(10, a =>
+      b.at(...b.tp(front, 1.275, .009), 0, 0, 0, () => ring(10, a =>
         b.at(0, 0, 0, 0, 0, a, () => b.loft([[.012, .006, .003], [.027, .001, .001]], 5))));
       break;
     case 'iris':
       // Duas tiras na cintura e moedas que repetem as do lenço.
       for (const s of [-1, 1]) {
-        b.line([[front + s * 1.54, 1.255], [front + s * .69, 1.196],
+        b.line([[front + s * 1.54, 1.274], [front + s * .69, 1.196],
           [front, 1.158], [front - s * .84, 1.109], [front - s * 1.53, 1.013]],
         .009, 'cloth', base, { e: .006, n: 38 });
-        for (let i = 0; i < 3; i++) b.stud(front + s * (.31 + i * .21), 1.251,
-          .008, trim, { e: .01 });
+        for (const a of [.31, .52, .73]) b.stud(front + s * a, triangle(a)[1] + .003,
+          .007, trim, { e: .006 });
       }
       b.stud(front, 1.158, .015, trim, { e: .009 });
       b.stud(front, 1.158, .009, fabric, { e: .015, lay: 'crystal', glow: .3 });

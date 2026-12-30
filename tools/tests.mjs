@@ -162,21 +162,33 @@ test('Skins preservam o modelo clássico, os pesos dos ossos e o cache por níve
     ok(charGeo(key, look) === base && base.attributes.color.array.every((v, i) => v === colors[i]), key + ': clássico alterado');
   }
 });
-test('Skins: as sete agentes ficam descalças no verão de perto e de longe', () => {
-  for (const id of Object.keys(summerNames)) for (const key of [id, id + '~']) {
-    const { position, aux, skinIndex, skinWeight } = charGeo(key, AGENT[id].look, undefined, 'summer').attributes;
-    const feet = new Set();
-    for (let i = 0; i < position.count; i++) {
-      const y = position.getY(i);
-      if (y >= REST[B.ftR][1]) continue;
-      for (let j = i * 4; j < i * 4 + 4; j++) {
-        const bone = skinIndex.array[j];
-        if (!skinWeight.array[j] || (bone !== B.ftR && bone !== B.ftL)) continue;
-        ok(aux.getX(i) === L.skin, key + ': calçado abaixo do tornozelo');
-        if (Math.abs(y) < .02) feet.add(bone);
+test('Skins: pés descalços mantêm o apoio e a articulação de perto e de longe', () => {
+  for (const id of Object.keys(summerNames)) for (const foot of [B.ftR, B.ftL]) {
+    const tips = [id, id + '~'].map(key => {
+      const { position, aux, skinIndex, skinWeight } = charGeo(key, AGENT[id].look, undefined, 'summer').attributes;
+      const tag = key + (foot === B.ftR ? ' pé direito' : ' pé esquerdo');
+      let heel = Infinity, forefoot = Infinity, tip = Infinity, joint = false;
+      for (let j = 0; j < skinIndex.array.length; j++) {
+        if (skinIndex.array[j] !== foot || !skinWeight.array[j]) continue;
+        const i = Math.floor(j / 4), y = position.getY(i), z = position.getZ(i);
+        ok(position.getX(i) * REST[foot][0] > 0, tag + ': ligado ao lado errado');
+        if (y < REST[foot][1]) ok(aux.getX(i) === L.skin, tag + ': calçado abaixo do tornozelo');
+        if (!joint && skinWeight.array[j] < 1) {
+          for (let k = i * 4; k < i * 4 + 4; k++) {
+            if (skinIndex.array[k] === PARENT[foot] && skinWeight.array[k] > 0) joint = true;
+          }
+        }
+        // Em repouso, o calcanhar e a frente da planta devem tocar o chão.
+        if (z > .015) heel = Math.min(heel, y);
+        if (z < -.09) forefoot = Math.min(forefoot, y);
+        tip = Math.min(tip, z);
       }
-    }
-    ok(feet.size === 2, key + ': faltam pés junto ao chão');
+      ok(joint, tag + ': falta transição entre o pé e a canela');
+      near(heel, 0, .01, tag + ': apoio do calcanhar');
+      near(forefoot, 0, .01, tag + ': apoio da frente da planta');
+      return tip;
+    });
+    near(tips[1], tips[0], .01, id + ': ponta dos dedos mudou ao trocar o nível de detalhe');
   }
 });
 test('Skins: Reflexo da Luna usa a skin equipada na partida', () => {
