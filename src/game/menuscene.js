@@ -5,7 +5,7 @@ import { Rig } from '../render/anim.js';
 import { trainGeo } from '../render/creatures.js';
 import { AGENTS, AGENT } from '../data/agents.js';
 import { equippedSkin } from '../data/skins.js';
-import { setFace } from '../ui/dom.js';
+import { FACES, setFace } from '../ui/dom.js';
 import { clamp, damp, dampAngle, lerp, yawTo, dist2, RNG } from '../core/math.js';
 const S = Math.sin, C = Math.cos, R = (a, b) => a + Math.random() * (b - a);
 const still = (o = {}) => ({ yaw: 0, pitch: 0, vx: 0, vz: 0, vy: 0, ground: true, crouch: false, slide: false, sprint: 0, dash: false, ride: null, ledge: false, mantle: -1, aim: 0, sinceShot: 9, combat: false, landT: 0, hp: 1, stun: false, recall: false, spin: false, reload: -1, dead: -1, hurtT: 9, hurtF: 0, hurtR: 0, melee: 9, swing: -1, swingD: .5, swingN: 0, gest: null, gestT: 9, inspect: -1, float: false, foot: null, ...o });
@@ -57,11 +57,26 @@ export class MenuScene {
 }
 // Retratos: cada rosto é fotografado do próprio modelo 3D, sobre um fundo que contrasta com cabelo e roupa
 const TONE = { silas: 0x3f8288, vera: 0xd0a458, atlas: 0xc0683c, luna: 0x4a7a9a, elias: 0x7d9a62, rose: 0x3f8486, brutus: 0x3a7a84, nyx: 0x84559c, dante: 0xc09a68, aurora: 0x6a4a9c, crow: 0xc99448, kai: 0xc86a40, magnus: 0x3f7884, iris: 0xd0a24c, rex: 0xb8643e, otto: 0x4f8a7c, kdoze: 0x7a48b8 };
-export async function portraits(eng, cb, profile, agents = AGENTS) {
+// Apenas os visuais já apresentados ficam em cache. A volta ao menu restaura
+// os retratos do perfil sem fotografar os agentes outra vez.
+const faceCache = new Map();
+export function portraits(eng, cb, profile, agents = AGENTS) {
+  return showPortraits(eng, agents.map(a => [a, equippedSkin(profile, a.id).id]), cb);
+}
+export async function showPortraits(eng, choices, cb) {
+  const pending = choices.filter(([a, skinId]) => {
+    const url = faceCache.get(a.id + ':' + skinId);
+    if (!url) return true;
+    if (FACES[a.id] !== url) setFace(a.id, url);
+    return false;
+  });
+  if (!pending.length) return;
   const N = 176, r = eng.r, sc = new T.Scene(), cam = new T.PerspectiveCamera(19.5, 1, .1, 20), rt = new T.WebGLRenderTarget(N, N, { samples: 4, type: T.UnsignedByteType }), px = new Uint8Array(N * N * 4), cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), sun = new T.DirectionalLight(0xffe2b8, 4.4), back = new T.DirectionalLight(0xa070ff, 2.2), hm = new T.HemisphereLight(0xdfeaff, 0xb08468, 2.3); sun.position.set(1.6, 2.4, -2.4); back.position.set(-2.4, 1.6, 2); sc.add(sun, back, hm); const mat = worldMat({ rim: 1, chr: 1 }); mat.userData.rim.value.set(0x503020); const old = r.getClearAlpha(), oldColor = r.getClearColor(new T.Color()), fog = G.uFogK.value.clone(); G.uFogK.value.set(0, 0, 0, 0);
-  let i = 0; for (const a of agents) {
-    const m = makeChar(a.id, a.look, mat, a.id, equippedSkin(profile, a.id).id), k = SCALE[a.id] || 1; m.scale.setScalar(k); m.frustumCulled = false; sc.add(m); const rig = new Rig(m, a.weapon.kind, a.id), s = still({ lookYaw: -.14, eyeYaw: -.4 }), bn = m.userData.bones; for (let j = 0; j < 40; j++) { rig.blinkT = 2; rig.update(s, .05); } for (const q of a.id === 'kdoze' ? [26] : [26, 27, 28]) bn[q].scale.setScalar(.001); m.updateMatrixWorld(true); const hd = m.userData.bones[5].getWorldPosition(new T.Vector3()); cam.position.set(hd.x + .56, hd.y + .15, hd.z - 1.62); cam.lookAt(hd.x, hd.y + .098, hd.z); r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, N, N, px); r.setRenderTarget(null); sc.remove(m); m.skeleton.dispose(); const I = g.createImageData(N, N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = ((N - 1 - y) * N + x) * 4, o = (y * N + x) * 4; for (let c = 0; c < 3; c++) I.data[o + c] = 255 * Math.pow(px[p + c] / 255, .4545); I.data[o + 3] = px[p + 3]; } const tc = document.createElement('canvas'); tc.width = tc.height = N; tc.getContext('2d').putImageData(I, 0, 0); const bg = g.createRadialGradient(N * .5, N * .42, 8, N * .5, N * .5, N * .75), tone = new T.Color(TONE[a.id] || 0xa8683c); bg.addColorStop(0, tone.getStyle()); bg.addColorStop(1, tone.multiplyScalar(.13).getStyle()); g.globalCompositeOperation = 'source-over'; g.fillStyle = bg; g.fillRect(0, 0, N, N); g.drawImage(tc, 0, 0); setFace(a.id, cv.toDataURL('image/webp', .86));
-    if (cb) { cb(++i / agents.length); await new Promise(q => setTimeout(q, 0)); }
+  let i = 0; for (const [a, skinId] of pending) {
+    const m = makeChar(a.id, a.look, mat, a.id, skinId), k = SCALE[a.id] || 1; m.scale.setScalar(k); m.frustumCulled = false; sc.add(m); const rig = new Rig(m, a.weapon.kind, a.id), s = still({ lookYaw: -.14, eyeYaw: -.4 }), bn = m.userData.bones; for (let j = 0; j < 40; j++) { rig.blinkT = 2; rig.update(s, .05); } for (const q of a.id === 'kdoze' ? [26] : [26, 27, 28]) bn[q].scale.setScalar(.001); m.updateMatrixWorld(true); const hd = m.userData.bones[5].getWorldPosition(new T.Vector3()); cam.position.set(hd.x + .56, hd.y + .15, hd.z - 1.62); cam.lookAt(hd.x, hd.y + .098, hd.z); r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, N, N, px); r.setRenderTarget(null); sc.remove(m); m.skeleton.dispose(); const I = g.createImageData(N, N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = ((N - 1 - y) * N + x) * 4, o = (y * N + x) * 4; for (let c = 0; c < 3; c++) I.data[o + c] = 255 * Math.pow(px[p + c] / 255, .4545); I.data[o + 3] = px[p + 3]; } const tc = document.createElement('canvas'); tc.width = tc.height = N; tc.getContext('2d').putImageData(I, 0, 0); const bg = g.createRadialGradient(N * .5, N * .42, 8, N * .5, N * .5, N * .75), tone = new T.Color(TONE[a.id] || 0xa8683c); bg.addColorStop(0, tone.getStyle()); bg.addColorStop(1, tone.multiplyScalar(.13).getStyle()); g.globalCompositeOperation = 'source-over'; g.fillStyle = bg; g.fillRect(0, 0, N, N); g.drawImage(tc, 0, 0); const url = cv.toDataURL('image/webp', .86);
+    faceCache.set(a.id + ':' + skinId, url);
+    setFace(a.id, url);
+    if (cb) { cb(++i / pending.length); await new Promise(q => setTimeout(q, 0)); }
   } G.uFogK.value.copy(fog); r.setClearColor(oldColor, old); rt.dispose(); mat.dispose();
 }
 export { VIEWS, lerp };

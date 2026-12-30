@@ -12,6 +12,8 @@ import { allBuilds, current, choose, copyBuild, removeBuild, encode, decode, pha
 import { voiceLine } from '../data/chat.js';
 import { save, resetAll, rankOf, RANKS, keyName } from '../save/store.js';
 import { draft, groupOf } from '../ai/index.js';
+import { botSkin } from '../game/botskins.js';
+import { showPortraits } from '../game/menuscene.js';
 const RATE = ['Mobilidade', 'Dano', 'Resistência', 'Controle', 'Utilidade'], GN = { frente: 'Linha de frente', dano: 'Dano', assalto: 'Assalto', magia: 'Controle', apoio: 'Apoio' };
 const LAB = { dmg: ['Dano', 'd'], dps: ['Dano por segundo', 'd'], heal: ['Cura', 'h'], hps: ['Cura por segundo', 'h'], shield: ['Escudo', 'h'], absorb: ['Absorção', 'h'], hp: ['Vida', ''], hull: ['Casco', ''], bonus: ['Dano extra por tiro', ''], amp: ['Dano sofrido a mais', '%'], stun: ['Atordoa', 's'], root: ['Prende', 's'], silence: ['Silencia', 's'], blind: ['Cega', 's'], slow: ['Lentidão', '%'], haste: ['Velocidade', '%'], resist: ['Redução de dano', '%'], dmgUp: ['Dano causado', '%'], rate: ['Cadência', '%'], armor: ['Armadura', ''], refill: ['Pente recuperado', '%'], frac: ['Vida recuperada', '%'], cdr: ['Reduz recargas em', 's'], range: ['Alcance', 'm'], r: ['Raio', 'm'], dist: ['Distância', 'm'], pull: ['Puxão', 'm'], push: ['Empurrão', 'm'], dur: ['Duração', 's'], max: ['Máximo', ''], shots: ['Disparos', ''] };
 const f1 = v => String(+(+v).toFixed(2)).replace('.', ',');
@@ -102,7 +104,25 @@ export class Menu {
   // ---------- Revelação da escolha dos bots ----------
   reveal(id) {
     if (this.cb.audio) this.cb.audio.draft();
-    const seed = (Math.random() * 1e9) | 0, side = this.side || 0, D = draft({ seed, human: id, humanTeam: side }); this.frame('drf', 'draft'); const d = h('div', 'drf', '<h1>As equipes se formam</h1>'), rows = h('div', 'rows'), map = new Map(); for (const t of [side, 1 - side]) { const r = h('div', 'tm t' + t, `<h3>${TEAMS[t].name}</h3>`); for (const a of D.T[t]) { const c = h('div', 'dc' + (a === id && t === side ? ' me' : ''), `${face(a)}<b>${AGENT[a].name}</b><small>${a === id ? 'Você' : ROLES[AGENT[a].role]}</small>`); r.append(c); map.set(a, c); } rows.append(r); } const bal = h('p', 'bal', 'Os bots escolhem um por vez, completando a composição a partir da sua escolha.'), go = btn('Entrar na partida', () => { if (this.go) return; this.go = true; this.cb.play({ agent: id, team: side, teams: D.T, seed, level: this.st.settings.difficulty }); this.go = false; }, 'gold'); go.style.visibility = 'hidden'; d.append(rows, bal, go); this.el.append(d); let i = 0; const st = () => { if (!d.isConnected) return; const o = D.order[i++]; if (o) { map.get(o.agent).classList.add('in'); snd.play('move'); setTimeout(st, i < 2 ? 420 : 210); } else { const cnt = t => { const c = {}; for (const a of D.T[t]) { const g = groupOf(a); c[g] = (c[g] || 0) + 1; } return Object.keys(GN).filter(g => c[g]).map(g => `${c[g]} de ${GN[g].toLowerCase().replace('linha de ', '')}`).join(', ').replace(/, ([^,]*)$/, ' e $1'); }; bal.textContent = `Seu time: ${cnt(side)}. Adversários: ${cnt(1 - side)}.`; go.style.visibility = ''; go.focus(); } }; st();
+    const seed = (Math.random() * 1e9) | 0, side = this.side || 0, D = draft({ seed, human: id, humanTeam: side }); this.frame('drf', 'draft'); const d = h('div', 'drf', '<h1>As equipes se formam</h1>'), rows = h('div', 'rows'), map = new Map(); for (const t of [side, 1 - side]) { const r = h('div', 'tm t' + t, `<h3>${TEAMS[t].name}</h3>`); for (const a of D.T[t]) { const c = h('div', 'dc' + (a === id && t === side ? ' me' : ''), `${face(a)}<b>${AGENT[a].name}</b><small>${a === id ? 'Você' : ROLES[AGENT[a].role]}</small>`); r.append(c); map.set(a, c); } rows.append(r); } const bal = h('p', 'bal', 'Os bots escolhem um por vez, completando a composição a partir da sua escolha.'), go = btn('Entrar na partida', () => { if (this.go) return; this.go = true; this.cb.play({ agent: id, team: side, teams: D.T, seed, level: this.st.settings.difficulty }); this.go = false; }, 'gold'); go.style.visibility = 'hidden'; d.append(rows, bal, go); this.el.append(d);
+    const roster = D.T.flat();
+    let i = 0;
+    const st = () => {
+      if (!d.isConnected) return;
+      const o = D.order[i++];
+      if (o) {
+        if (!o.human) {
+          const skinId = botSkin(o.agent, seed, roster.indexOf(o.agent));
+          showPortraits(this.cb.eng, [[AGENT[o.agent], skinId]]);
+        }
+        map.get(o.agent).classList.add('in');
+        snd.play('move');
+        setTimeout(st, i < 2 ? 420 : 210);
+        return;
+      }
+      const cnt = t => { const c = {}; for (const a of D.T[t]) { const g = groupOf(a); c[g] = (c[g] || 0) + 1; } return Object.keys(GN).filter(g => c[g]).map(g => `${c[g]} de ${GN[g].toLowerCase().replace('linha de ', '')}`).join(', ').replace(/, ([^,]*)$/, ' e $1'); }; bal.textContent = `Seu time: ${cnt(side)}. Adversários: ${cnt(1 - side)}.`; go.style.visibility = ''; go.focus();
+    };
+    st();
   }
   // ---------- Equipamentos ----------
   equip() {

@@ -103,8 +103,11 @@ test('Compra automática segue a ordem, guarda ouro e adianta componentes', () =
 test('Compra na simulação só na base, no comerciante ou à espera de renascer', () => { const s = arena([{ id: 'silas' }, { id: 'rose', x: 60 }]), [a] = s.agents; a.gold = 5000; ok(s.buy(a, 'polvora'), 'longe da loja'); const m = map.merchants[0]; a.x = m.x + 1; a.z = m.z + 1; a.lastAgentHit = s.time; ok(s.buy(a, 'polvora'), 'em combate'); a.lastAgentHit = -99; ok(!s.buy(a, 'polvora') && a.items.includes('polvora'), 'no comerciante'); const b = map.spawns[a.team]; a.x = b.x; a.z = b.z; ok(!s.buy(a, 'botas'), 'na base'); });
 test('Builds próprias: cópia, escolha, código e ordem antiga', () => { const P = { loadout: { silas: ['polvora', 'nada', 'botas'] }, builds: {} }; ok(current(P, 'silas').items.join() === 'polvora,botas', 'ordem antiga aproveitada'); ok(!P.loadout.silas, 'migrada uma vez'); const c = copyBuild(P, 'rose', presets('rose')[1]); ok(current(P, 'rose').id === c.id && !c.preset, 'cópia em uso'); c.name = 'É a melhor. 100% <b>'; const d = decode(encode('rose', c)); ok(d.agent === 'rose' && d.items.join() === c.items.join() && !/[<>]/.test(d.name), 'código'); for (const x of ['', 'SF1.rose.a.zz', 'SF1.ninguem.a.00', 'SF2.rose.a.00', '%%', 'SF1.rose.%.00']) ok(decode(x) === null, `aceitou ${x}`); choose(P, 'rose', 'clinico'); ok(current(P, 'rose').preset, 'volta à pronta'); for (let i = 0; i < 6; i++) copyBuild(P, 'rose', presets('rose')[0]); ok(mine(P, 'rose').own.length === 4, 'limite de quatro'); });
 // ---------- Skins ----------
-const summerNames = { kdoze: 'Maré Solar', luna: 'Maré Lunar' };
-test('Skins disponíveis por agente, com Maré Solar para Kdoze e Maré Lunar para Luna', () => {
+const summerNames = {
+  vera: 'Brisa de Cobre', luna: 'Maré Lunar', rose: 'Rosa dos Ventos', nyx: 'Maré Selvagem',
+  aurora: 'Sol de Âmbar', iris: 'Cartas ao Mar', kdoze: 'Maré Solar',
+};
+test('Skins disponíveis por agente, com figurinos de verão para as sete agentes', () => {
   for (const { id } of AGENTS) {
     const skins = skinsFor(id), ids = new Set(skins.map(s => s.id));
     ok(ids.size === skins.length && ids.has('classic') && ids.has('sunset'), id + ': catálogo incompleto ou duplicado');
@@ -117,7 +120,7 @@ test('Skins em perfis antigos, escolhas independentes e retorno ao visual cláss
   ok(equippedSkin(p, 'kdoze').id === 'classic', 'perfil sem skins');
   equipSkin(p, 'kdoze', 'summer');
   ok(equippedSkin(p, 'luna').id === 'classic', 'a escolha de Kdoze afetou Luna');
-  equipSkin(p, 'luna', 'summer');
+  for (const id of Object.keys(summerNames)) equipSkin(p, id, 'summer');
   equipSkin(p, 'silas', 'sunset');
   const salvo = JSON.parse(JSON.stringify(p));
   for (const [id, name] of Object.entries(summerNames)) ok(equippedSkin(salvo, id).name === name, id + ': verão após recarregar');
@@ -159,7 +162,7 @@ test('Skins preservam o modelo clássico, os pesos dos ossos e o cache por níve
     ok(charGeo(key, look) === base && base.attributes.color.array.every((v, i) => v === colors[i]), key + ': clássico alterado');
   }
 });
-test('Skins: Kdoze e Luna ficam descalças no verão de perto e de longe', () => {
+test('Skins: as sete agentes ficam descalças no verão de perto e de longe', () => {
   for (const id of Object.keys(summerNames)) for (const key of [id, id + '~']) {
     const { position, aux, skinIndex, skinWeight } = charGeo(key, AGENT[id].look, undefined, 'summer').attributes;
     const feet = new Set();
@@ -186,6 +189,29 @@ test('Skins: Reflexo da Luna usa a skin equipada na partida', () => {
   view.summon(copy, DT, 1);
   const { ch, rig } = view.sm.get(copy);
   ok(ch.geometry.userData.skinId === 'summer' && rig.id === 'luna', 'visual ou animação incorretos na cópia');
+  view.clear();
+});
+test('Skins dos bots variam por partida sem alterar o perfil, a simulação ou o Reflexo', () => {
+  const view = new View(new Three.Scene(), map, {}, { burst() {}, clear() {} });
+  const profile = Object.freeze({ skins: Object.freeze({ silas: 'sunset', luna: 'classic' }) });
+  const seen = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    const sim = arena([{ id: 'silas' }, { id: 'luna', rank: 1 }], { seed });
+    const [me, bot] = sim.agents, before = sim.rng.s;
+    bot.human = false;
+    view.attach(sim, me, me.team, profile);
+    const skin = view.byId.get(bot).mesh.geometry.userData.skinId;
+    seen.add(skin);
+    ok(view.byId.get(me).skinId === 'sunset', 'mudou a escolha do jogador');
+    view.attach(sim, me, me.team, { skins: { luna: 'summer' } });
+    ok(sim.rng.s === before, 'sorteio consumiu a sequência da simulação');
+    ok(view.byId.get(bot).skinId === skin, 'preferência do jogador alterou o bot');
+    ok(sim.cast(bot, 2), 'bot não lançou Reflexo');
+    const copy = sim.units.find(u => u.sub === 'decoy' && u.owner === bot);
+    view.summon(copy, DT, 1);
+    ok(view.sm.get(copy).ch.geometry.userData.skinId === skin, 'cópia perdeu a skin do bot');
+  }
+  deepStrictEqual(seen, new Set(skinsFor('luna').map(s => s.id)));
   view.clear();
 });
 // ---------- Trilha ----------

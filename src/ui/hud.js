@@ -12,6 +12,7 @@ import { spreadOf, shotOrigin } from '../sim/combat.js';
 import { LANE_NAMES } from '../world/terrain.js';
 import { clamp, clamp01, damp, dist2, yawTo, angleDiff, wrapAngle } from '../core/math.js';
 import { T } from '../render/gfx.js';
+import { showPortraits } from '../game/menuscene.js';
 const V = new T.Vector3(), O = {}; const FOE = '#ff6146', ALLY = '#8fe0d2', TYPE_COL = { bal: '#fff1d6', aet: '#d7a2ff', true: '#ffffff' };
 const LINES = { structure: ['tower', 'Estrutura'] };
 
@@ -31,6 +32,8 @@ export class Hud {
   }
   size() { const d = Math.min(1.5, devicePixelRatio || 1); this.dpr = d; this.W = innerWidth; this.H = innerHeight; this.ov.width = this.W * d; this.ov.height = this.H * d; this.hs = clamp(this.H / 900, .72, 1.5) * (this.store.settings.hud || 1); this.el.style.setProperty('--u', this.hs); }
   attach(ses) {
+    // O modo espectador também precisa dos retratos, mesmo sem a revelação.
+    showPortraits(ses.eng, ses.eng.view.agents.map(({ a, skinId }) => [a.def, skinId]));
     this.s = ses; this.size(); vis(this.el, true); vis(this.scopeEl, false); vis(this.lockMsg, false); cls(this.dead, 'on', false); cls(this.prompt, 'on', false); cls(this.chan, 'on', false); this.dmg = []; this.dirs = []; this.marks = []; this.bans = []; this.banT = 0; this.sp = []; this.hitT = -9; this.hitK = 0; this.killT = -9; this.ghost = 1; this.replies = new Map(); this.multi = 0; this.acc = new Map(); this.vist.clear(); this.mini.pings = []; for (const e of [this.feed, this.chat, this.toastB, this.obj, this.tl, this.tr, this.abs, this.allies, this.fx, this.its, this.speech, this.ban]) { e.innerHTML = ''; e._h = undefined; } this.el.classList.toggle('watch', ses.mode === 'watch'); this.el.classList.toggle('train', ses.mode === 'train'); this.feedL = []; this.chatL = []; this.shakeT = 0; this.tipQ = null; this.tipT = 4; this.ready = [1, 1, 1, 1]; this.deadInfo = null; const me = ses.me; htm(this.vf, ''); this.vf.style.backgroundImage = `url(${FACES[me.def.id]})`;
     this.port = [this.tl, this.tr].map((e, t) => ses.sim.agents.filter(a => a.team === t).map(a => { const p = h('div', 'pt', `${face(a.def.id)}<b></b><i><u></u></i><em></em>`); p.title = a.def.name; if (a === me) p.classList.add('me'); e.append(p); return { a, p, b: p.querySelector('b'), u: p.querySelector('u'), w: p.querySelector('em') }; })); if (ses.mode !== 'train') for (const a of ses.sim.agents) if (a.team === ses.team && a !== me) { const r = h('div', 'al', `${face(a.def.id)}<div><span>${esc(a.def.name)}<small>${esc(a.name)}</small></span><i><u class="v"></u><u class="s"></u></i></div><b class="ul"></b><q></q>`); this.allies.append(r); (this.alR ||= []).push({ a, r, v: r.querySelector('.v'), s: r.querySelector('.s'), ul: r.querySelector('.ul'), q: r.querySelector('q') }); }
     this.abE = me.def.abilities.map((d, i) => { const e = h('div', 'ab' + (i === 3 ? ' ult' : ''), `<div class="bx">${abIcon(d.id)}<i class="cd"></i><b></b><s></s></div><span class="ky">${keyName(this.store.binds['ab' + (i + 1)])}</span><div class="pp">${'<i></i>'.repeat(i === 3 ? 3 : 4)}</div><button class="up" tabindex="-1">+</button>`); this.abs.append(e); return { e, cd: e.querySelector('.cd'), t: e.querySelector('b'), n: e.querySelector('s'), pp: [...e.querySelectorAll('.pp i')], up: e.querySelector('.up'), ic: e.querySelector('.bx') }; }); this.P.attach(ses);

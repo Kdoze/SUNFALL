@@ -1,20 +1,19 @@
 // Figurinos de verão sobre o esqueleto de cada agente.
-import { B, spineW, mixW, curve, lerp, sst, PI, C, S, ring } from './figure.js';
-import { summerPalette, lunarPalette } from '../data/skins.js';
+import { B, spineW, mixW, curve, lerp, sst, gs, PI, C, S, ring } from './figure.js';
+import { summerPalette, summerSkins } from '../data/skins.js';
 
 const { violet, lilac, pearl, plum, ink, silver } = summerPalette;
-const { night, iris, moon } = lunarPalette;
 const front = -PI / 2, back = PI / 2;
 
 // Hibisco com pétalas sobrepostas e estames prateados.
-function hibiscus(b) {
+function hibiscus(b, petals = lilac, center = silver) {
   ring(5, a => b.at(0, 0, 0, 0, 0, a, () => {
-    b.set('cloth', lilac);
+    b.set('cloth', petals);
     b.loft([[0, .003, .003], [.022, .017, .005, .002, -.005],
       [.034, .018, .005, .007, -.012], [.043, .011, .003, .011, -.012],
       [.046, .002, .001, .012, -.01]], 10);
   }));
-  b.set('metal', silver).blob(0, 0, -.01, .013, .013, .009, 1, 0, 1);
+  b.set('metal', center).blob(0, 0, -.01, .013, .013, .009, 1, 0, 1);
   if (!b.lo) ring(5, a => {
     b.set('plain', pearl);
     b.tube([[0, 0, -.014], [.01 * C(a), .01 * S(a), -.027]], .0013, 5);
@@ -22,52 +21,70 @@ function hibiscus(b) {
   });
 }
 
-// O último anel do quadril e o primeiro do tronco compartilham as subdivisões.
-const solarTop = {
-  start: .993, segments: 48, base: ink, trim: pearl, fabric: violet, edge: silver,
-  neckline: curve([[0, 1.335], [.35, 1.38], [.7, 1.396], [1.45, 1.327], [2.1, 1.296], [PI, 1.281]]),
+// As metades do quadril compartilham o primeiro anel do tronco.
+const start = 1.07;
+const segments = b => b.lo ? 32 : 64;
+
+// O formato do recorte varia entre triângulo, frente única e top esportivo.
+// O contorno passa pelo alto de cada bojo e termina no cordão das costas.
+const triangle = curve([[0, 1.263], [.23, 1.31], [.59, 1.396], [.92, 1.318],
+  [1.28, 1.268], [1.62, 1.262], [PI, 1.263]]);
+const halter = curve([[0, 1.267], [.25, 1.347], [.47, 1.409], [.94, 1.322],
+  [1.48, 1.268], [2.1, 1.261], [PI, 1.264]]);
+const sport = curve([[0, 1.318], [.38, 1.36], [.72, 1.383], [1.32, 1.327],
+  [1.78, 1.294], [PI, 1.281]]);
+const tops = {
+  vera:   { shape: sport, peak: .72, cross: true },
+  luna:   { shape: triangle, peak: .59 },
+  rose:   { shape: halter, peak: .47 },
+  nyx:    { shape: triangle, peak: .59, cross: true },
+  aurora: { shape: halter, peak: .47 },
+  iris:   { shape: triangle, peak: .59 },
+  kdoze:  { shape: triangle, peak: .59, cross: true },
 };
-const lunarTop = {
-  start: 1.024, segments: 64, base: night, trim: moon, fabric: iris, edge: night,
-  neckline: curve([[0, 1.31], [.32, 1.367], [.63, 1.393], [1.18, 1.316], [1.65, 1.29], [PI, 1.276]]),
-};
-function swimTop(b, skin, { start, segments, base, trim, fabric, edge, neckline }) {
-  // Cada faixa começa na borda da anterior, inclusive na malha distante.
-  const band = (lay, color, n, border) => {
+function swimTop(b, skin, id) {
+  const { fabric, trim, base } = summerSkins[id], { shape, peak, cross } = tops[id];
+  const sporty = shape === sport, low = sporty ? 1.224 : 1.244;
+  // A pele termina exatamente onde começa o tecido, mesmo ao trocar de malha.
+  const band = (lay, color, rows, border) => {
     b.set(lay, color);
-    b.surf(b.lo ? segments / 2 : segments, n, (u, v) => {
-      const a = (2 * u - 1) * PI, top = neckline(Math.abs(a))[1];
+    b.surf(segments(b), rows, (u, v) => {
+      const a = (2 * u - 1) * PI, top = shape(Math.abs(a))[1];
       const [y, e] = border(top, v);
       return [...b.tp(front + a, y, e), .94 + .06 * v, spineW(y)];
     }, { raw: true, closed: true, flip: true });
   };
-  band('skin', skin, 6, (_, v) => [lerp(start, 1.222, v), 0]);
-  band('cloth', base, 2, (_, v) => [1.222 + .012 * v, .007 * v]);
-  band('cloth', trim, 1, (_, v) => [1.234 + .01 * v, .007]);
-  band('cloth', fabric, b.lo ? 5 : 10, (top, v) => [lerp(1.244, top - .009, v), .007]);
-  band('cloth', edge, 1, (top, v) => [top - .009 + .009 * v, .007]);
-  band('cloth', trim, 1, (top, v) => [top, .007 * (1 - v)]);
-  const neck = [1.411, 1.443, 1.468, 1.503, 1.535];
-  band('skin', skin, 9, (top, v) => {
-    const i = Math.round(v * 9);
-    return [i < 5 ? lerp(top, neck[0], i / 5) : neck[i - 5], 0];
+  band('skin', skin, 7, (_, v) => [lerp(start, low, v), 0]);
+  band('cloth', base, 1, (_, v) => [low + .005 * v, .005 * v]);
+  band('cloth', trim, 1, (_, v) => [low + .005 + .004 * v, .005]);
+  band('cloth', fabric, b.lo ? 5 : 10, (top, v) => [lerp(low + .009, top - .006, v), .005]);
+  band('cloth', base, 1, (top, v) => [top - .006 + .006 * v, .005]);
+  band('cloth', trim, 1, (top, v) => [top, .005 * (1 - v)]);
+  const neck = [1.415, 1.443, 1.468, 1.503, 1.535];
+  band('skin', skin, 10, (top, v) => {
+    const i = Math.round(v * 10);
+    return [i < 6 ? lerp(top, neck[0], i / 6) : neck[i - 6], 0];
   });
-}
 
-function solarStraps(b) {
+  // Alças inteiras, cruzadas ou amarradas na nuca.
+  const width = sporty ? .023 : .01;
   for (const s of [-1, 1]) {
-    const f = a => front + s * a, r = a => back + s * a;
-    b.line([[f(.68), 1.388], [f(.48), 1.437], [f(.55), 1.48], [f(1.54), 1.508]],
-      .022, 'cloth', violet, { e: .008, n: 24 });
-    b.line([[r(.93), 1.295], [r(.39), 1.352], [r(-.17), 1.405], [r(-.49), 1.461], [r(-1.6), 1.508]],
-      .019, 'cloth', violet, { e: .008 + s * .002, n: 30 });
-    b.line([[f(.13), 1.26], [f(.62), 1.287], [f(1.03), 1.312], [f(1.43), 1.32]],
-      .011, 'cloth', silver, { e: .011 });
-    b.stud(f(.68), 1.39, .01, silver, { e: .012 });
+    const f = a => front + s * a, r = a => back - s * a;
+    const top = shape(peak)[1], neckTie = shape === halter;
+    const path = neckTie
+      ? [[f(peak), top - .005], [f(.39), 1.455], [f(.63), 1.494], [f(1.5), 1.52], [f(2.45), 1.526], [f(PI), 1.531]]
+      : [[f(peak), top - .007], [f(.63), 1.435], [f(.88), 1.465], [f(1.58), 1.489]];
+    const strap = (points, e) => {
+      b.line(points, width, 'cloth', base, { e, n: 32 });
+      if (!b.lo) b.line(points, width * .39, 'cloth', trim, { e: e + .0035, n: 32 });
+    };
+    strap(path, .006);
+    if (cross) strap([[r(-.85), low + .015], [r(-.42), 1.337], [r(.08), 1.407],
+      [r(.67), 1.465], [r(1.56), 1.489]], .007 + .002 * s);
+    else if (!neckTie) strap([[r(.82), low + .011], [r(.68), 1.361],
+      [r(.66), 1.43], [r(.92), 1.466], [r(1.56), 1.489]], .006);
+    if (!b.lo) b.stud(f(peak), top - .003, .007, trim, { e: .009 });
   }
-  b.stud(front, 1.33, .017, silver, { e: .012 });
-  b.stud(back, 1.391, .023, silver, { e: .014 });
-  b.stud(back, 1.391, .014, plum, { e: .021, lay: 'crystal', glow: .45 });
 }
 
 // Canga aberta na perna direita. As listras da barra acompanham as pregas.
@@ -76,7 +93,7 @@ function wrap(b) {
     b.set('cloth', color);
     b.surf(b.lo ? 15 : 32, rows, (u, t) => {
       const v = lerp(start, end, t), a = lerp(-.73 + v * .75, PI * 1.5 - .76 * v, u);
-      const hem = .58 + .35 * u ** 3 + .16 * (1 - u) ** 4 + .02 * S(PI * 5 * u);
+      const hem = .69 + .25 * u ** 3 + .13 * (1 - u) ** 4 + .02 * S(PI * 5 * u);
       const y = lerp(1.016 + .023 * C(a), hem, v);
       const p = b.tp(a, Math.max(.91, y), .021 + v * (.068 + .009 * S(a * 10 + v)));
       const w = sst(0, .63, v), side = C(a) > 0 ? B.cfR : B.cfL, rear = sst(-.3, .55, S(a));
@@ -108,11 +125,11 @@ const instep = curve([
   [.104, .044, .001, .046], [.124, .042, .002, .036], [.139, .032, .006, .029],
   [.15, 0, .016, .016],
 ]);
-function bareFoot(b, side, skin, segments = b.lo ? 5 : 9) {
+function bareFoot(b, side, skin, count) {
   const x = side * b.D.lx, foot = side > 0 ? B.ftR : B.ftL, shin = side > 0 ? B.shR : B.shL;
   // A transição entre perna e pé acompanha a rotação do tornozelo.
   b.set('skin', skin);
-  b.surf(segments, 4, (u, v) => {
+  b.surf(count, 4, (u, v) => {
     const y = lerp(.045, ankle, v), angle = 2 * PI * u - PI / 2;
     const p = b.lp(side, angle, y, -.01 * (1 - v) ** 2);
     return [...p, .78, mixW(foot, shin, sst(.065, ankle, y))];
@@ -134,19 +151,13 @@ function bareFoot(b, side, skin, segments = b.lo ? 5 : 9) {
   }
 }
 
-export function summerOutfit(b, k) {
-  swimTop(b, k.skin, solarTop);
-  solarStraps(b);
-  b.torso('cloth', ink, { y0: .84, y1: 1.017, e: .006 });
+function solarDetails(b) {
   for (const s of [-1, 1]) {
-    b.arm(s, 'skin', k.skin, { y1: 1.459 }).hand(s, k.skin);
     b.armBand(s, .935, .026, 'cloth', s > 0 ? plum : violet, .006)
       .armBand(s, .961, .011, 'metal', silver, .005);
-    b.leg(s, 'skin', k.skin, { y0: ankle, y1: .803, nopelvis: 1 });
-    b.leg(s, 'cloth', ink, { y0: .786, y1: .965, e: .006, nopelvis: 1 });
-    b.legBand(s, .796, .02, 'cloth', plum, .012);
-    bareFoot(b, s, k.skin);
   }
+  b.stud(back, 1.397, .022, silver, { e: .014 });
+  b.stud(back, 1.397, .013, plum, { e: .02, lay: 'crystal', glow: .45 });
   b.belt(plum, 0, { y: 1.01, h: .02, tilt: .021, e: .013 });
   wrap(b);
   // Colar de pérolas intercaladas com contas de ametista.
@@ -159,49 +170,42 @@ export function summerOutfit(b, k) {
   b.H(() => b.at(.089, .154, -.077, -.25, -.6, -.3, () => hibiscus(b)));
 }
 
-// Maré Lunar — alças finas e lua crescente bordada no centro do top.
-function lunarStraps(b) {
-  for (const s of [-1, 1]) {
-    const f = a => front + s * a, r = a => back - s * a;
-    for (const strap of [
-      [[f(.62), 1.385], [f(.64), 1.423], [f(.85), 1.463], [f(1.58), 1.489]],
-      [[r(.82), 1.267], [r(.68), 1.361], [r(.66), 1.43], [r(.92), 1.466], [r(1.55), 1.489]],
-    ]) {
-      b.line(strap, .017, 'cloth', night, { e: .006, n: 27 });
-      if (!b.lo) b.line(strap, .005, 'cloth', moon, { e: .01, n: 27 });
-    }
-    b.line([[f(.21), 1.265], [f(.55), 1.276], [f(1.08), 1.3], [f(1.5), 1.29]],
-      .009, 'cloth', moon, { e: .011 });
-  }
-  b.set('cloth', moon);
-  b.surf(16, 1, (u, v) => {
-    const a = lerp(.14, PI - .14, u), y = 1.305 - S(a) * (.034 - .014 * v);
-    return [...b.tp(front + .19 * C(a), y, .013), 1, spineW(y)];
-  }, { ds: true });
-}
-
 // Seção que une a coxa ao quadril e ao fundo do biquíni.
 // Os pesos também são compartilhados para a costura não abrir durante a corrida.
 const opening = curve([
-  [0, .031, .814, -.056], [.125, .082, .854, -.099], [.25, .157, .895, -.074],
-  [.375, .182, .906, .005], [.5, .153, .884, .095], [.625, .086, .838, .114],
-  [.75, .023, .814, .071], [.875, .012, .808, .005], [1, .031, .814, -.056],
+  [0, .028, .803, -.056], [.125, .084, .804, -.1], [.25, .155, .814, -.076],
+  [.375, .184, .818, .004], [.5, .154, .81, .091], [.625, .087, .79, .11],
+  [.75, .018, .795, .067], [.875, .009, .795, .004], [1, .028, .803, -.056],
 ]);
-// Fração descoberta entre a perna e o cós, do centro da frente às costas.
+// A curva lateral se afunila para a cintura. O volume posterior se concentra
+// em duas regiões arredondadas, com uma transição suave na base das costas.
+function hipPoint(b, a, y) {
+  // Mantém o alinhamento com cada coxa até a malha formar um anel único.
+  a += .225 * S(2 * a) * (1 - sst(.86, start, y));
+  const [x, , z] = b.tp(a, y), w = b.D.hp, depth = b.D.hd;
+  const side = .15 * gs(y, .871, .114) * (1 - sst(.94, start, y));
+  const rear = Math.max(0, S(a));
+  const round = .309 * gs(x / w, .5, .46) - .2 * gs(x / w, 0, .225);
+  const lift = gs(y, .876, .123) * (1 - sst(.951, start, y));
+  return [x + w * side * C(a), y, z + depth * round * lift * rear];
+}
+// A altura da lateral é independente do volume do quadril.
+const waist = a => .965 + .081 * C(a) ** 2 + .013 * S(a);
 const cut = curve([
-  [.125, 0], [.25, .28], [.375, .63], [.5, .79], [.625, .84],
-  [.75, .86], [.8125, .83], [.875, .72], [.90625, .54], [.9375, 0],
+  [.125, 0], [.1875, .445], [.25, .685], [.375, .895], [.5, .932],
+  [.625, .934], [.75, .938], [.8125, .93], [.875, .89], [.90625, .795], [.9375, 0],
 ]);
-function lunarBottom(b, side, skin) {
-  const n = lunarTop.segments / (b.lo ? 4 : 2), thigh = side > 0 ? B.thR : B.thL;
+function bikiniBottom(b, side, skin, id) {
+  const { base, trim, fabric } = summerSkins[id];
+  const n = segments(b) / 2, thigh = side > 0 ? B.thR : B.thL;
   const opts = { raw: true, flip: side > 0 };
   const edge = u => {
     const [, x, y, z] = opening(u);
-    return [side * x, y, z];
+    return [side * x * b.D.hp / .166, y, z * b.D.hd / .122];
   };
   const weight = (x, y) => {
-    if (y >= .93) return spineW(y);
-    const hip = lerp(.808, .93, sst(0, .08, Math.abs(x)));
+    if (y >= .93) return mixW(B.hips, B.spine, (y - .95) / .14);
+    const hip = lerp(.795, .93, sst(0, .081, Math.abs(x)));
     return mixW(thigh, B.hips, sst(.725, hip, y));
   };
   b.set('skin', skin);
@@ -211,26 +215,26 @@ function lunarBottom(b, side, skin) {
     const p = b.lp(side, front + 2 * PI * u, y), t = sst(.67, seam[1], y);
     const x = lerp(p[0], seam[0], t), z = lerp(p[2], seam[2], t);
     const w = y < .55 ? mixW(thigh + 1, thigh, (y - .45) / .1) : weight(x, y);
-    return [x, y, z, .76 + .24 * v, w];
+    return [x, y, z, .78 + .19 * v, w];
   }, { ...opts, closed: true });
   bareFoot(b, side, skin, n);
 
   // Fundo entre as pernas. As duas metades se encontram no eixo central.
-  b.set('cloth', night);
+  b.set('cloth', base);
   b.surf(n / 4, n / 8, (u, v) => {
     const [x, y, z] = edge(.75 + u * .25), a = x * (1 - v);
     return [a, y, z, .82, weight(a, y)];
   }, opts);
   // Uma superfície contínua do quadril até o cós mantém o recorte em V
   // alinhado ao corpo nas duas versões da malha.
-  const waist = a => .96 + .053 * C(a) ** 2 + .013 * S(a);
+  const rise = u => cut(u)[1] * (id === 'vera' ? .83 : 1);
   const point = (u, t) => {
     const a = front + PI * u, [x0, y0, z0] = edge(Math.min(.75, Math.max(0, u - .125)));
     const x1 = x0 * Math.min(1, u * 8, (1 - u) * 8), y = lerp(y0, waist(a), t);
-    const p = b.tp(a, y, .004), f = sst(0, 1, t);
-    const x = lerp(x1, side * p[0], f);
-    const z = lerp(z0, p[2], f) + .023 * S(t * PI) * S(a);
-    return [x, y, z, .92 + .08 * t, weight(x, y)];
+    // Atrás, a coxa se une ao quadril mais cedo para arredondar o perfil.
+    const p = hipPoint(b, a, y), f = sst(y0, lerp(.933, .875, sst(.1, .85, S(a))), y);
+    const x = lerp(x1, side * p[0], f), z = lerp(z0, p[2], f);
+    return [x, y, z, .97 + .03 * t, weight(x, y)];
   };
   // A troca dos eixos espelha também as diagonais dos triângulos.
   const half = (cols, rows, fn) => {
@@ -239,31 +243,120 @@ function lunarBottom(b, side, skin) {
   };
   b.set('skin', skin);
   const first = .125, last = .9375;
-  half(n * (last - first), b.lo ? 4 : 8, (u, v) => {
+  half(n * (last - first), b.lo ? 6 : 12, (u, v) => {
     const q = lerp(first, last, u);
-    return point(q, cut(q)[1] * v);
+    return point(q, rise(q) * v);
   });
   const panel = (color, from, to, rows) => {
     b.set('cloth', color);
-    half(n, rows, (u, v) => point(u, lerp(cut(u)[1], 1, lerp(from, to, v))));
+    half(n, rows, (u, v) => point(u, lerp(rise(u), 1, lerp(from, to, v))));
   };
-  panel(night, 0, .11, 1);
-  panel(iris, .11, .8, b.lo ? 3 : 6);
-  panel(moon, .8, .87, 1);
-  panel(night, .87, 1, 1);
+  panel(base, 0, .11, 1);
+  panel(fabric, .11, .8, b.lo ? 3 : 6);
+  panel(trim, .8, .87, 1);
+  panel(base, .87, 1, 1);
   b.set('skin', skin);
-  half(n, 3, (u, v) => {
-    const a = front + PI * u, y = lerp(waist(a), lunarTop.start, v);
-    const p = b.tp(a, y, .004 * (1 - v));
-    return [side * p[0], y, p[2], .94, spineW(y)];
+  half(n, b.lo ? 3 : 6, (u, v) => {
+    const a = front + PI * u, y = lerp(waist(a), start, v);
+    const [x, , z] = hipPoint(b, a, y);
+    return [side * x, y, z, 1 - .06 * v, weight(x, y)];
   });
 }
 
-export function lunarOutfit(b, k) {
-  swimTop(b, k.skin, lunarTop);
-  lunarStraps(b);
+export function summerOutfit(b, k, id) {
+  swimTop(b, k.skin, id);
   for (const s of [-1, 1]) {
     b.arm(s, 'skin', k.skin, { y1: 1.459 }).hand(s, k.skin);
-    lunarBottom(b, s, k.skin);
+    bikiniBottom(b, s, k.skin, id);
+  }
+  beachDetails(b, id);
+}
+
+// Laço duplo que prende as duas tiras do quadril.
+function bow(b, s, color, trim) {
+  const a = front + s * 1.28;
+  const y = waist(a) - .008;
+  b.weight(...spineW(y));
+  b.at(...b.tp(a, y, .009), 0, -s * 1.28, 0, () => {
+    b.set('cloth', color);
+    for (const d of [-1, 1]) {
+      b.tube([[0, 0, 0], [d * .034, .018, -.008], [d * .043, .008, -.009],
+        [d * .033, -.001, -.012], [0, 0, -.004]], .0045, 5);
+      b.tube([[0, 0, 0], [d * .016, -.045, -.019], [d * .017, -.084, -.031]], .0045, 5);
+    }
+    b.set('gold', trim).blob(0, 0, -.007, .01, .01, .008, 1, 0, 1);
+  });
+}
+
+function beachDetails(b, id) {
+  const { base, trim, fabric } = summerSkins[id];
+  const flower = (petals, center, scale) => {
+    b.weight(B.head, 1);
+    b.H(() => b.at(.093, .148, -.078, -.25, -.72, -.3, scale, () => hibiscus(b, petals, center)));
+  };
+  switch (id) {
+    case 'kdoze':
+      solarDetails(b);
+      break;
+    case 'luna':
+      // Lua crescente bordada no lado direito do top.
+      b.set('cloth', trim);
+      b.surf(16, 1, (u, v) => {
+        const a = lerp(.16, PI - .16, u), y = 1.327 - S(a) * (.036 - .015 * v);
+        return [...b.tp(front + .58 + .17 * C(a), y, .009), 1, spineW(y)];
+      }, { ds: true });
+      break;
+    case 'vera':
+      // Óculos de mergulho e faixas de cobre na roupa de natação.
+      b.goggles(trim, 0x6ce8eb, .19, -.104, .44, { sc: base, r: .104, rz: .121 });
+      for (const s of [-1, 1]) {
+        for (const h of [0, .024]) b.line([[front + s * .06, 1.256 + h],
+          [front + s * .65, 1.274 + h], [front + s * 1.49, 1.284 + h]],
+        .011, 'cloth', h ? trim : 0xfff1ce, { e: .009, n: 26 });
+      }
+      b.armBand(1, .942, .032, 'cloth', base, .006).armBand(1, .952, .012, 'metal', trim, .008);
+      break;
+    case 'rose':
+      // Chapéu de palha com fita de terracota e hibisco na aba.
+      b.cowboy(0xeac281, fabric, { lay: 'cloth', r: .233, hh: .78, y: .186, curl: -.01,
+        droop: .028, tilt: -.028, roll: .08, edge: base, on: () =>
+          b.at(.083, .031, -.074, -.1, -.67, .22, .86, () => hibiscus(b, trim, fabric)) });
+      bow(b, -1, base, trim);
+      bow(b, 1, base, trim);
+      break;
+    case 'nyx':
+      // Flores tropicais e desenhos de folhas em verde-limão.
+      flower(0xd05bcc, trim, 1.12);
+      for (const s of [-1, 1]) {
+        const f = a => front + s * a;
+        for (const d of [-1, 1]) b.line([[f(.54), 1.278, .2], [f(.54 + d * .13), 1.306, 1],
+          [f(.59), 1.347, .15]], .016, 'cloth', trim, { e: .009, n: 18 });
+      }
+      bow(b, 1, trim, base);
+      break;
+    case 'aurora':
+      // Flor de sol e braceletes dourados.
+      flower(0xffdf7d, base, .98);
+      for (const s of [-1, 1]) {
+        b.armBand(s, 1.308, .021, 'gold', trim, .005).armBand(s, 1.28, .008, 'gold', trim, .004);
+        b.armBand(s, .949, .021, 'gold', trim, .006);
+      }
+      b.stud(front, 1.266, .015, trim, { e: .012 });
+      b.weight(B.chest, 1).set('gold', trim);
+      b.at(...b.tp(front, 1.266, .012), 0, 0, 0, () => ring(10, a =>
+        b.at(0, 0, 0, 0, 0, a, () => b.loft([[.012, .006, .003], [.027, .001, .001]], 5))));
+      break;
+    case 'iris':
+      // Duas tiras na cintura e moedas que repetem as do lenço.
+      for (const s of [-1, 1]) {
+        b.line([[front + s * 1.54, 1.255], [front + s * .69, 1.196],
+          [front, 1.158], [front - s * .84, 1.109], [front - s * 1.53, 1.013]],
+        .009, 'cloth', base, { e: .006, n: 38 });
+        for (let i = 0; i < 3; i++) b.stud(front + s * (.31 + i * .21), 1.251,
+          .008, trim, { e: .01 });
+      }
+      b.stud(front, 1.158, .015, trim, { e: .009 });
+      b.stud(front, 1.158, .009, fabric, { e: .015, lay: 'crystal', glow: .3 });
+      break;
   }
 }

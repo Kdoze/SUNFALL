@@ -76,7 +76,7 @@ kbd{font:700 .86em/1 "Barlow Condensed",sans-serif;display:inline-block;padding:
 .skins h3{display:flex;align-items:center;gap:.65em;margin-bottom:.4em;font:600 1.18em/1.1 "Barlow Condensed";letter-spacing:.055em;text-transform:uppercase;text-shadow:0 1px 4px #000;color:var(--gold2)}
 .skins h3::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,var(--brass),transparent)}
 .skin-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.5em,1fr));gap:.45em}
-.skin-choice.btn{position:relative;padding:0 0 .38em;font-size:1.08em;background:#24140df5}
+.skin-choice.btn{position:relative;display:grid;grid-template-rows:auto 1fr;align-items:center;padding:0 0 .38em;font-size:1.08em;background:#24140df5}
 .skin-swatch{display:flex;overflow:hidden;height:1.75em;border-radius:4px 4px 0 0;margin-bottom:.36em;border-bottom:1px solid var(--brassd)}
 .skin-swatch i{flex:1;transform:skewX(-25deg);background-image:linear-gradient(#fff2,#0002)}
 .skin-swatch i:first-child{margin-left:-.55em}.skin-swatch i:last-child{margin-right:-.55em}

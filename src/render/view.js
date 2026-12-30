@@ -2,6 +2,7 @@
 import { T, G, worldMat, depthMat } from './gfx.js';
 import { makeChar, SCALE, charGeo } from './characters.js';
 import { equippedSkin } from '../data/skins.js';
+import { botSkin } from '../game/botskins.js';
 import { Rig, GESTURE, BAR } from './anim.js';
 import { Space } from './space.js';
 import { spec, skinned, POSE, Crowd, troopCrowd, creatureCrowd, frameOf, structGeo, HEADY, coreGeo, trainGeo, artGeo, TC } from './creatures.js';
@@ -13,7 +14,8 @@ const WTRACE = { dual: [0xffd090, .022], shotgun: [0xffc070, .016], sawed: [0xff
 
 class AgentView {
   constructor(V, a, profile) {
-    this.skinId = equippedSkin(profile, a.def.id).id;
+    // O treino marca seus bonecos como humanos, inclusive se repetirem o agente do jogador.
+    this.skinId = a === V.me || a.human ? equippedSkin(profile, a.def.id).id : botSkin(a.def.id, V.sim.seed, a.slot);
     this.V = V; this.a = a; this.mat = worldMat({ rim: 1, chr: 1 }); this.mesh = makeChar(a.def.id, a.def.look, this.mat, a.def.id, this.skinId); this.k = SCALE[a.def.id] || 1; this.mesh.scale.setScalar(this.k); this.mesh.customDepthMaterial = depthMat(); this.mesh.frustumCulled = false; V.root.add(this.mesh); this.rig = new Rig(this.mesh, a.def.weapon.kind, a.def.id);
     this.x = a.x; this.y = a.y; this.z = a.z; this.yaw = a.yaw; this.s = {}; this.hurtT = 9; this.hurtF = 0; this.hurtR = 0; this.fl = 0; this.deadT = -1; this.meleeT = 9; this.reload0 = 0; this.vis = 1; this.idle = 0; this.stepSide = 1; this.trailT = 0; this.fxT = 0; this.lodT = 0; this.rideK = 0; this.ty = a.yaw; this.af = 0; this.ar = 0; this.pvx = 0; this.pvz = 0; this.trK = 0;
   }
